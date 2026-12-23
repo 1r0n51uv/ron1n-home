@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -43,7 +43,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -81,57 +80,66 @@ fun AccessoCasa(indirizzoNoto: String, onEntra: suspend (String, String, String)
   var inCorso by remember { mutableStateOf(false) }
   val ambito = rememberCoroutineScope()
 
+  fun prova() {
+    if (inCorso) return
+    inCorso = true
+    errore = null
+    ambito.launch {
+      try {
+        onEntra(indirizzo.text.toString(), nome.text.toString(), password.text.toString())
+      } catch (e: ErroreCasa) {
+        errore = e.message
+      } finally {
+        inCorso = false
+      }
+    }
+  }
+
+  // Compatta: con la tastiera aperta restano circa 420 dp.
   Column(
-    Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 56.dp, vertical = 40.dp),
-    Arrangement.spacedBy(18.dp),
+    Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 56.dp, vertical = 24.dp),
+    Arrangement.spacedBy(14.dp),
   ) {
     BasicText("Collega la casa", style = titolo(40.sp))
     BasicText(
       errore ?: "Entra in Home Assistant con l'utente del pannello",
       style = testo(20.sp, if (errore == null) Colori.tenue else Colori.rossoTesto),
     )
-    Campo("Indirizzo", indirizzo, KeyboardType.Uri)
-    Campo("Nome utente", nome)
-    Campo("Password", password, KeyboardType.Password)
+    Campo("Indirizzo", indirizzo, tipo = KeyboardType.Uri)
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-      Pulsante(
-        if (inCorso) "Mi collego" else "Entra",
-        primario = true,
-        onClick = {
-          if (inCorso) return@Pulsante
-          inCorso = true
-          errore = null
-          ambito.launch {
-            try {
-              onEntra(indirizzo.text.toString(), nome.text.toString(), password.text.toString())
-            } catch (e: ErroreCasa) {
-              errore = e.message
-            } finally {
-              inCorso = false
-            }
-          }
-        },
-      )
+      Campo("Nome utente", nome, Modifier.weight(1f))
+      Campo("Password", password, Modifier.weight(1f), KeyboardType.Password, onInvio = ::prova)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+      Pulsante(if (inCorso) "Mi collego" else "Entra", ::prova, primario = true)
       Pulsante("Blocca", onBlocca)
     }
   }
 }
 
 @Composable
-private fun Campo(etichetta: String, stato: TextFieldState, tipo: KeyboardType = KeyboardType.Text) {
+private fun Campo(
+  etichetta: String,
+  stato: TextFieldState,
+  modifier: Modifier = Modifier,
+  tipo: KeyboardType = KeyboardType.Text,
+  onInvio: (() -> Unit)? = null,
+) {
   var attivo by remember { mutableStateOf(false) }
-  val vista = LocalView.current
   val attivita = LocalActivity.current
   // I tasti della tastiera non passano dall'app: contano come tocchi,
   // altrimenti il pannello si blocca mentre si scrive.
   LaunchedEffect(stato) { snapshotFlow { stato.text.toString() }.drop(1).collect { attivita?.onUserInteraction() } }
 
-  val modifier =
-    Modifier.fillMaxWidth().semantics { contentDescription = etichetta }.onFocusChanged {
-      if (it.isFocused && !attivo) vista.vibra()
-      attivo = it.isFocused
-    }
-  val opzioni = KeyboardOptions(autoCorrectEnabled = false, keyboardType = tipo, imeAction = ImeAction.Next)
+  val campoModifier =
+    Modifier.fillMaxWidth().semantics { contentDescription = etichetta }.onFocusChanged { attivo = it.isFocused }.rispondeAlTocco(20.dp)
+  val opzioni =
+    KeyboardOptions(
+      autoCorrectEnabled = false,
+      keyboardType = tipo,
+      imeAction = if (onInvio == null) ImeAction.Next else ImeAction.Go,
+    )
+  val invio = onInvio?.let { KeyboardActionHandler { _ -> it() } }
   val cornice = TextFieldDecorator { campo ->
     Box(
       Modifier.vetro(20.dp, if (attivo) Colori.vetroAttivo else Colori.vetro)
@@ -142,13 +150,14 @@ private fun Campo(etichetta: String, stato: TextFieldState, tipo: KeyboardType =
       campo()
     }
   }
-  Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+  Column(modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
     BasicText(etichetta, style = testo(16.sp, Colori.tenue))
     if (tipo == KeyboardType.Password) {
       BasicSecureTextField(
         stato,
-        modifier,
+        campoModifier,
         keyboardOptions = opzioni,
+        onKeyboardAction = invio,
         textStyle = testo(22.sp),
         cursorBrush = SolidColor(Colori.chiaro),
         decorator = cornice,
@@ -156,8 +165,9 @@ private fun Campo(etichetta: String, stato: TextFieldState, tipo: KeyboardType =
     } else {
       BasicTextField(
         stato,
-        modifier,
+        campoModifier,
         keyboardOptions = opzioni,
+        onKeyboardAction = invio,
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = testo(22.sp),
         cursorBrush = SolidColor(Colori.chiaro),
