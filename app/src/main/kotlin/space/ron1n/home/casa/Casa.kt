@@ -166,6 +166,18 @@ fun Dispositivo.comando(): Pair<String, String> =
     Tipo.ROBOT -> "vacuum" to if (acceso) "return_to_base" else "start"
   }
 
+/** Cosa sta succedendo, dal tocco su questo dispositivo fino al nuovo stato. */
+fun Dispositivo.attesa(): String =
+  when {
+    tipo == Tipo.ROBOT -> if (acceso) "Torna alla base" else "Si avvia"
+    acceso -> "Si spegne"
+    else -> "Si accende"
+  }
+
+/** Vero quando il dispositivo, toccato mentre era [prima], è cambiato davvero. */
+fun Dispositivo.haRisposto(prima: Dispositivo): Boolean =
+  !raggiungibile || if (tipo == Tipo.ROBOT) stato != prima.stato else acceso != prima.acceso
+
 internal fun JsonObject.oggetto(chiave: String) = get(chiave) as? JsonObject
 
 internal fun JsonObject.testo(chiave: String) = get(chiave)?.testo()

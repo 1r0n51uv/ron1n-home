@@ -119,6 +119,24 @@ class CasaTest {
   }
 
   @Test
+  fun `l'attesa finisce quando lo stato è cambiato davvero`() {
+    val lampada = trova("light.lampada")
+    assertEquals("Si spegne", lampada.attesa())
+    assertFalse(lampada.copy(percento = 80).haRisposto(lampada))
+    assertTrue(lampada.copy(stato = "off").haRisposto(lampada))
+    assertTrue(lampada.copy(stato = "unavailable").haRisposto(lampada))
+
+    val tv = Dispositivo("media_player.tv", "TV", null, Tipo.TV, "idle")
+    assertFalse(tv.copy(stato = "playing").haRisposto(tv))
+    assertTrue(tv.copy(stato = "off").haRisposto(tv))
+
+    val robot = trova("vacuum.robot")
+    assertEquals("Si avvia", robot.attesa())
+    assertFalse(robot.haRisposto(robot))
+    assertTrue(robot.copy(stato = "cleaning").haRisposto(robot))
+  }
+
+  @Test
   fun `indirizzo scritto a mano`() {
     assertEquals("http://casa.local:8123", normalizza(" casa.local/ "))
     assertEquals("http://192.0.2.1:8124", normalizza("192.0.2.1:8124"))

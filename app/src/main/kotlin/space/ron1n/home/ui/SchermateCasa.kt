@@ -2,6 +2,12 @@ package space.ron1n.home.ui
 
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +37,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,9 +48,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import space.ron1n.home.R
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Dispositivo
@@ -63,11 +77,16 @@ import space.ron1n.home.casa.ErroreCasa
 import space.ron1n.home.casa.Rete
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Tipo
+import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.descrizione
+import space.ron1n.home.casa.haRisposto
 import space.ron1n.home.casa.riassunto
 
 private const val COLONNE = 4
 private const val AVVISO_MS = 5000L
+// La TV viene interrogata ogni 10 secondi circa, e per accendersi ci mette.
+private const val ATTESA_MS = 25_000L
+private const val GIRO_MS = 900
 
 /** Accesso a Home Assistant, da fare una volta sola. La password non si conserva. */
 @Composable
@@ -195,12 +214,39 @@ fun SchermataCasa(
       avviso = null
     }
   }
-  fun esegui(nome: String, azione: suspend () -> Unit) {
+  // I dispositivi toccati, com'erano al tocco, finché Home Assistant non
+  // conferma il nuovo stato; le scene finché il comando non è arrivato.
+  val attese = remember { mutableStateMapOf<String, Dispositivo>() }
+  val sceneInCorso = remember { mutableStateListOf<String>() }
+  LaunchedEffect(casa) {
+    for (d in casa.dispositivi) attese[d.id]?.let { if (d.haRisposto(it)) attese -= d.id }
+  }
+  fun tocca(d: Dispositivo) {
+    if (!d.raggiungibile) avviso = "${d.nome}: non raggiungibile"
+    if (!d.raggiungibile || d.id in attese) return
+    attese[d.id] = d
     ambito.launch {
       try {
-        azione()
+        onDispositivo(d)
+        withTimeoutOrNull(ATTESA_MS) { snapshotFlow { d.id in attese }.first { !it } }
+          ?: run { avviso = "${d.nome}: non ha ancora risposto" }
       } catch (e: ErroreCasa) {
-        avviso = "$nome: ${e.message}"
+        avviso = "${d.nome}: ${e.message}"
+      } finally {
+        attese -= d.id
+      }
+    }
+  }
+  fun tocca(scena: Scena) {
+    if (scena.id in sceneInCorso) return
+    sceneInCorso += scena.id
+    ambito.launch {
+      try {
+        onScena(scena)
+      } catch (e: ErroreCasa) {
+        avviso = "${scena.nome}: ${e.message}"
+      } finally {
+        sceneInCorso -= scena.id
       }
     }
   }
@@ -228,7 +274,8 @@ fun SchermataCasa(
           scena.nome,
           "Scena",
           Modifier.weight(1f),
-          onClick = { esegui(scena.nome) { onScena(scena) } },
+          inCorso = scena.id in sceneInCorso,
+          onClick = { tocca(scena) },
         )
       }
       for ((stanza, dispositivi) in casa.dispositivi.groupBy { it.stanza }) {
@@ -237,7 +284,7 @@ fun SchermataCasa(
           Riquadro(
             icona(d),
             d.nome,
-            d.copy(stanza = null).descrizione(),
+            attese[d.id]?.attesa() ?: d.copy(stanza = null).descrizione(),
             Modifier.weight(1f),
             aspetto =
               when {
@@ -245,12 +292,8 @@ fun SchermataCasa(
                 d.acceso -> Aspetto.ACCESO
                 else -> Aspetto.SPENTO
               },
-            onClick = {
-              esegui(d.nome) {
-                if (!d.raggiungibile) throw ErroreCasa("non raggiungibile")
-                onDispositivo(d)
-              }
-            },
+            inCorso = d.id in attese,
+            onClick = { tocca(d) },
           )
         }
       }
@@ -287,6 +330,7 @@ private fun Riquadro(
   sotto: String,
   modifier: Modifier = Modifier,
   aspetto: Aspetto? = null,
+  inCorso: Boolean = false,
   onClick: () -> Unit,
 ) {
   val a = aspetto ?: Aspetto.SPENTO
@@ -300,8 +344,10 @@ private fun Riquadro(
     Arrangement.spacedBy(12.dp),
     Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(44.dp).clip(CircleShape).background(a.tondo), Alignment.Center) {
+    Box(Modifier.size(44.dp), Alignment.Center) {
+      Box(Modifier.matchParentSize().clip(CircleShape).background(a.tondo))
       Image(painterResource(icona), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(a.icona))
+      if (inCorso) Caricamento(a.icona, Modifier.matchParentSize())
     }
     Column(Modifier.weight(1f)) {
       BasicText(
@@ -317,6 +363,26 @@ private fun Riquadro(
         overflow = TextOverflow.Ellipsis,
       )
     }
+  }
+}
+
+/** Un arco che gira intorno all'icona. */
+@Composable
+private fun Caricamento(colore: Color, modifier: Modifier = Modifier) {
+  val giro =
+    rememberInfiniteTransition(label = "caricamento")
+      .animateFloat(0f, 360f, infiniteRepeatable(tween(GIRO_MS, easing = LinearEasing)), label = "giro")
+  Canvas(modifier) {
+    val spessore = 3.dp.toPx()
+    drawArc(
+      colore,
+      startAngle = giro.value - 90f,
+      sweepAngle = 100f,
+      useCenter = false,
+      topLeft = Offset(spessore, spessore),
+      size = Size(size.width - spessore * 2, size.height - spessore * 2),
+      style = Stroke(spessore, cap = StrokeCap.Round),
+    )
   }
 }
 
