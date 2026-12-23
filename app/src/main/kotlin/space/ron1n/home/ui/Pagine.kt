@@ -89,7 +89,7 @@ fun PaginaCasa(
   }
 }
 
-/** Una stanza alla volta, con tutto acceso e tutto spento (HOME-006). */
+/** Una stanza alla volta, con le luci tutte accese o tutte spente (HOME-006). */
 @Composable
 fun PaginaStanze(
   casa: Casa,
@@ -113,11 +113,12 @@ fun PaginaStanze(
     // Largo due riquadri: ha i suoi pulsanti.
     Griglia(qui.filter { it.tipo == Tipo.ROBOT }, 2) { WidgetRobot(it, comandi, Modifier.weight(1f)) }
 
-    val lucePresa = qui.filter { it.raggiungibile && (it.tipo == Tipo.LUCE || it.tipo == Tipo.PRESA) }
-    if (lucePresa.isNotEmpty()) {
+    // Solo le luci: a una presa può essere attaccato un computer.
+    val luci = qui.filter { it.raggiungibile && it.tipo == Tipo.LUCE }
+    if (luci.isNotEmpty()) {
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-        Pulsante("Accendi luci e prese", { lucePresa.filter { !it.acceso }.forEach(comandi::tocca) }, Modifier.weight(1f))
-        Pulsante("Spegni luci e prese", { lucePresa.filter { it.acceso }.forEach(comandi::tocca) }, Modifier.weight(1f))
+        Pulsante("Accendi le luci", { luci.filter { !it.acceso }.forEach(comandi::tocca) }, Modifier.weight(1f))
+        Pulsante("Spegni le luci", { luci.filter { it.acceso }.forEach(comandi::tocca) }, Modifier.weight(1f))
       }
     }
   }
