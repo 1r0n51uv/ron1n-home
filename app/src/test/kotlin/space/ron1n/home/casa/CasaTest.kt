@@ -90,6 +90,28 @@ class CasaTest {
   }
 
   @Test
+  fun `una TV si vede e si comanda, una cassa no`() {
+    val dopo =
+      applica(
+        inizio,
+        oggetto(
+          """{"a":{"media_player.tv":{"s":"idle","a":{"friendly_name":"Televisore","device_class":"tv"}},
+          "media_player.cassa":{"s":"playing","a":{"friendly_name":"Cassa","device_class":"speaker"}}},
+          "c":{"switch.tv":{"+":{"s":"on"}}}}""",
+        ),
+      )
+    val casa = casa(dopo, registro)
+    val tv = trova("media_player.tv", casa)
+    assertFalse(casa.dispositivi.any { it.id == "media_player.cassa" })
+    assertEquals("Accesa", tv.descrizione())
+    assertEquals("In riproduzione", tv.copy(stato = "playing").descrizione())
+    assertEquals("Spenta", tv.copy(stato = "standby").descrizione())
+    assertEquals("media_player" to "turn_off", tv.comando())
+    assertEquals("media_player" to "turn_on", tv.copy(stato = "off").comando())
+    assertEquals("1 luce, 1 presa e 1 TV accese", casa.riassunto())
+  }
+
+  @Test
   fun `il tocco fa il contrario dello stato`() {
     assertEquals("light" to "turn_off", trova("light.lampada").comando())
     assertEquals("switch" to "turn_on", trova("switch.tv").comando())

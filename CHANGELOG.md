@@ -3,7 +3,7 @@
 ## 2026-12-23
 
 - Collegamento a Home Assistant: accesso con l'utente del pannello, scene, luci,
-  prese e robot in tempo reale, un tocco per accendere e spegnere.
+  prese, TV e robot in tempo reale, un tocco per accendere e spegnere.
   I tocchi vibrano anche se il tablet ha la vibrazione spenta, e la tastiera
   non copre più i pulsanti ([#2](https://github.com/1r0n51uv/ron1n-home/pull/2))
 - Prima versione dell'app per provare il tablet: schermata bloccata, PIN a 4

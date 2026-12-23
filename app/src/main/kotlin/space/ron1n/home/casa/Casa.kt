@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonObject
 enum class Tipo {
   LUCE,
   PRESA,
+  TV,
   ROBOT,
 }
 
@@ -30,7 +31,13 @@ data class Dispositivo(
     get() = stato != "unavailable" && stato != "unknown"
 
   val acceso
-    get() = if (tipo == Tipo.ROBOT) stato == "cleaning" else stato == "on"
+    get() =
+      when (tipo) {
+        Tipo.ROBOT -> stato == "cleaning"
+        // Una TV accesa dice anche cosa fa: `idle`, `playing`, `paused`…
+        Tipo.TV -> raggiungibile && stato != "off" && stato != "standby"
+        else -> stato == "on"
+      }
 }
 
 data class Scena(val id: String, val nome: String)
@@ -80,7 +87,7 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   return Registro(stanze, nascoste)
 }
 
-private val TIPI = mapOf("light" to Tipo.LUCE, "switch" to Tipo.PRESA, "vacuum" to Tipo.ROBOT)
+private val TIPI = mapOf("light" to Tipo.LUCE, "switch" to Tipo.PRESA, "media_player" to Tipo.TV, "vacuum" to Tipo.ROBOT)
 
 /** Le scene in primo piano, in quest'ordine; le altre seguono per nome (HOME-005). */
 private val PRIME = listOf("esco", "rientro", "notte")
@@ -93,11 +100,14 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
   val dispositivi =
     visibili.mapNotNull { (id, e) ->
       val tipo = TIPI[id.substringBefore('.')] ?: return@mapNotNull null
+      // Casse e altri lettori arrivano con la musica (v3).
+      if (tipo == Tipo.TV && e.attributi["device_class"]?.testo() != "tv") return@mapNotNull null
       val percento =
         when (tipo) {
           Tipo.LUCE -> e.attributi.numero("brightness")?.let { (it / 255 * 100).roundToInt().coerceAtLeast(1) }
           Tipo.ROBOT -> e.attributi.numero("battery_level")?.roundToInt()
-          Tipo.PRESA -> null
+          Tipo.PRESA,
+          Tipo.TV -> null
         }
       Dispositivo(id, nome(id, e), registro.stanze[id], tipo, e.stato, percento)
     }
@@ -109,14 +119,19 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
 
 /** Una riga: "2 luci e 1 presa accese", "Tutto spento". */
 fun Casa.riassunto(): String {
-  val luci = dispositivi.count { it.tipo == Tipo.LUCE && it.acceso }
-  val prese = dispositivi.count { it.tipo == Tipo.PRESA && it.acceso }
+  fun accesi(tipo: Tipo) = dispositivi.count { it.tipo == tipo && it.acceso }
+  val luci = accesi(Tipo.LUCE)
+  val prese = accesi(Tipo.PRESA)
+  val tv = accesi(Tipo.TV)
   val parti =
     listOfNotNull(
       luci.takeIf { it > 0 }?.let { if (it == 1) "1 luce" else "$it luci" },
       prese.takeIf { it > 0 }?.let { if (it == 1) "1 presa" else "$it prese" },
+      tv.takeIf { it > 0 }?.let { "$it TV" },
     )
-  return if (parti.isEmpty()) "Tutto spento" else "${parti.joinToString(" e ")} ${if (luci + prese == 1) "accesa" else "accese"}"
+  if (parti.isEmpty()) return "Tutto spento"
+  val elenco = listOf(parti.dropLast(1).joinToString(", "), parti.last()).filter { it.isNotEmpty() }.joinToString(" e ")
+  return "$elenco ${if (luci + prese + tv == 1) "accesa" else "accese"}"
 }
 
 fun Dispositivo.descrizione(): String {
@@ -124,7 +139,8 @@ fun Dispositivo.descrizione(): String {
     when {
       !raggiungibile -> "Non raggiungibile"
       tipo == Tipo.ROBOT -> STATI_ROBOT[stato] ?: stato
-      !acceso -> if (tipo == Tipo.PRESA || tipo == Tipo.LUCE) "Spenta" else stato
+      !acceso -> "Spenta"
+      stato == "playing" -> "In riproduzione"
       percento != null -> null
       else -> "Accesa"
     }
@@ -146,6 +162,7 @@ fun Dispositivo.comando(): Pair<String, String> =
   when (tipo) {
     Tipo.LUCE -> "light" to if (acceso) "turn_off" else "turn_on"
     Tipo.PRESA -> "switch" to if (acceso) "turn_off" else "turn_on"
+    Tipo.TV -> "media_player" to if (acceso) "turn_off" else "turn_on"
     Tipo.ROBOT -> "vacuum" to if (acceso) "return_to_base" else "start"
   }
 

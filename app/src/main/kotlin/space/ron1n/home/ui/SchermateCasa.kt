@@ -325,6 +325,7 @@ private fun icona(d: Dispositivo) =
     !d.raggiungibile -> R.drawable.ic_problema
     d.tipo == Tipo.LUCE -> R.drawable.ic_luce
     d.tipo == Tipo.PRESA -> R.drawable.ic_presa
+    d.tipo == Tipo.TV -> R.drawable.ic_tv
     else -> R.drawable.ic_robot
   }
 
