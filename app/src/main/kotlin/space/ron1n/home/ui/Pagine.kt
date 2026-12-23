@@ -109,13 +109,14 @@ fun PaginaStanze(
     Griglia(qui.filter { it.tipo != Tipo.ROBOT }, 4) {
       RiquadroDispositivo(it, comandi, onRegola, Modifier.weight(1f))
     }
-    for (r in qui.filter { it.tipo == Tipo.ROBOT }) WidgetRobot(r, comandi, Modifier.width(340.dp))
+    // Largo due riquadri: ha i suoi pulsanti.
+    Griglia(qui.filter { it.tipo == Tipo.ROBOT }, 2) { WidgetRobot(it, comandi, Modifier.weight(1f)) }
 
     val lucePresa = qui.filter { it.raggiungibile && (it.tipo == Tipo.LUCE || it.tipo == Tipo.PRESA) }
     if (lucePresa.isNotEmpty()) {
       Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Pulsante("Luci e prese accese", { lucePresa.filter { !it.acceso }.forEach(comandi::tocca) })
-        Pulsante("Luci e prese spente", { lucePresa.filter { it.acceso }.forEach(comandi::tocca) })
+        Pulsante("Accendi luci e prese", { lucePresa.filter { !it.acceso }.forEach(comandi::tocca) })
+        Pulsante("Spegni luci e prese", { lucePresa.filter { it.acceso }.forEach(comandi::tocca) })
       }
     }
   }

@@ -78,7 +78,7 @@ fun SchermataCasa(
         when {
           rete == Rete.IN_CORSO -> "Mi collego"
           pagina == Pagina.STANZE && stanzaOra != null -> casa.riassunto(stanzaOra)
-          pagina == Pagina.AUTOMAZIONI -> "Tocca per avviarne una, l'interruttore la sospende"
+          pagina == Pagina.AUTOMAZIONI && casa.automazioni.isNotEmpty() -> "Tocca per avviarne una, l'interruttore la sospende"
           else -> casa.riassunto()
         },
         comandi.avviso ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA },
@@ -110,7 +110,7 @@ fun SchermataCasa(
 @Composable
 private fun Menu(scelta: Pagina, onPagina: (Pagina) -> Unit, onBlocca: () -> Unit) {
   Column(
-    Modifier.width(88.dp).fillMaxHeight().vetro(32.dp).padding(8.dp),
+    Modifier.width(96.dp).fillMaxHeight().vetro(32.dp).padding(8.dp),
     Arrangement.spacedBy(8.dp),
     Alignment.CenterHorizontally,
   ) {
