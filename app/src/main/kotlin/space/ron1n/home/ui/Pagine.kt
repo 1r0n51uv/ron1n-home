@@ -115,9 +115,9 @@ fun PaginaStanze(
 
     val lucePresa = qui.filter { it.raggiungibile && (it.tipo == Tipo.LUCE || it.tipo == Tipo.PRESA) }
     if (lucePresa.isNotEmpty()) {
-      Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Pulsante("Accendi luci e prese", { lucePresa.filter { !it.acceso }.forEach(comandi::tocca) })
-        Pulsante("Spegni luci e prese", { lucePresa.filter { it.acceso }.forEach(comandi::tocca) })
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+        Pulsante("Accendi luci e prese", { lucePresa.filter { !it.acceso }.forEach(comandi::tocca) }, Modifier.weight(1f))
+        Pulsante("Spegni luci e prese", { lucePresa.filter { it.acceso }.forEach(comandi::tocca) }, Modifier.weight(1f))
       }
     }
   }

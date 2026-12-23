@@ -78,7 +78,8 @@ fun SchermataCasa(
         when {
           rete == Rete.IN_CORSO -> "Mi collego"
           pagina == Pagina.STANZE && stanzaOra != null -> casa.riassunto(stanzaOra)
-          pagina == Pagina.AUTOMAZIONI && casa.automazioni.isNotEmpty() -> "Tocca per avviarne una, l'interruttore la sospende"
+          pagina == Pagina.AUTOMAZIONI ->
+            if (casa.automazioni.isEmpty()) "" else "Tocca per avviarne una, l'interruttore la sospende"
           else -> casa.riassunto()
         },
         comandi.avviso ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA },
