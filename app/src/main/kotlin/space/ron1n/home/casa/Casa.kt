@@ -81,11 +81,16 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
     val e = voce.jsonObject
     val id = e.testo("ei") ?: continue
     // "ec": impostazioni e diagnostica, per esempio il LED di una presa.
-    if ("ec" in e || "hb" in e) nascoste += id
+    // Gli interruttori del robot avviano la base (lavaggio, svuotamento): non
+    // sono prese, e un tocco per sbaglio li farebbe partire.
+    val baseRobot = e.testo("pl") in INTEGRAZIONI_ROBOT && id.startsWith("switch.")
+    if ("ec" in e || "hb" in e || baseRobot) nascoste += id
     nomi[e.testo("ai") ?: aree[e.testo("di")]]?.let { stanze[id] = it }
   }
   return Registro(stanze, nascoste)
 }
+
+private val INTEGRAZIONI_ROBOT = setOf("roborock")
 
 private val TIPI = mapOf("light" to Tipo.LUCE, "switch" to Tipo.PRESA, "media_player" to Tipo.TV, "vacuum" to Tipo.ROBOT)
 

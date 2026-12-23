@@ -50,6 +50,24 @@ class CasaTest {
   }
 
   @Test
+  fun `gli interruttori della base del robot non sono prese`() {
+    val dopo =
+      applica(inizio, oggetto("""{"a":{"switch.svuota":{"s":"off","a":{"friendly_name":"Svuotamento polvere"}}}}"""))
+    val registro =
+      registro(
+        elenco("[]"),
+        elenco("[]"),
+        oggetto(
+          """{"entities":[{"ei":"switch.svuota","pl":"roborock"},{"ei":"vacuum.robot","pl":"roborock"},
+          {"ei":"switch.tv","pl":"tuya"}]}""",
+        ),
+      )
+    val visibili = casa(dopo, registro).dispositivi.map { it.id }
+    assertFalse("switch.svuota" in visibili)
+    assertTrue("vacuum.robot" in visibili && "switch.tv" in visibili)
+  }
+
+  @Test
   fun `la stanza è quella dell'entità, o del suo dispositivo`() {
     assertEquals("Cucina", trova("light.lampada").stanza)
     assertEquals("Soggiorno", trova("switch.tv").stanza)
