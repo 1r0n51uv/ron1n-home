@@ -35,17 +35,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import space.ron1n.home.R
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Meteo
 import space.ron1n.home.casa.Rete
+import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.riassunto
+import space.ron1n.home.casa.watt
 import space.ron1n.home.nuvio.StatoNuvio
 
 private enum class Pagina(val nome: String, @DrawableRes val icona: Int) {
   CASA("Casa", R.drawable.ic_casa),
   STANZE("Stanze", R.drawable.ic_stanze),
+  CONSUMI("Consumi", R.drawable.ic_consumi),
   AUTOMAZIONI("Automazioni", R.drawable.ic_automazioni),
 }
 
@@ -56,6 +60,7 @@ fun SchermataCasa(
   rete: Rete,
   chiama: Chiama,
   immagine: suspend (String) -> ByteArray?,
+  storico: suspend (List<Consumo>) -> Map<String, Storico>,
   nuvio: StatoNuvio?,
   azioniNuvio: AzioniNuvio?,
   onCambiaAccesso: () -> Unit,
@@ -70,7 +75,7 @@ fun SchermataCasa(
   val apri = { d: Dispositivo -> aperta = d.id }
 
   Row(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(32.dp)) {
-    Menu(pagina, { pagina = it }, onBlocca)
+    Menu(Pagina.entries.filter { it != Pagina.CONSUMI || casa.consumi.isNotEmpty() }, pagina, { pagina = it }, onBlocca)
     Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(20.dp)) {
       val stanzaOra = stanza?.takeIf { it in casa.stanze } ?: casa.stanze.firstOrNull()
       Testata(
@@ -80,6 +85,7 @@ fun SchermataCasa(
           pagina == Pagina.STANZE && stanzaOra != null -> casa.riassunto(stanzaOra)
           pagina == Pagina.AUTOMAZIONI ->
             if (casa.automazioni.isEmpty()) "" else "Tocca per avviarne una, l'interruttore la sospende"
+          pagina == Pagina.CONSUMI && casa.consumi.isNotEmpty() -> "${watt(casa.consumi.sumOf { it.watt ?: 0.0 })} adesso, in tutto"
           else -> casa.riassunto()
         },
         comandi.avviso ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA },
@@ -90,6 +96,7 @@ fun SchermataCasa(
       when (pagina) {
         Pagina.CASA -> PaginaCasa(casa, rete, comandi, immagine, apri, nuvio) { nuvioAperto = true }
         Pagina.STANZE -> PaginaStanze(casa, stanzaOra, comandi, { stanza = it }, apri)
+        Pagina.CONSUMI -> PaginaConsumi(casa.consumi, storico)
         Pagina.AUTOMAZIONI -> PaginaAutomazioni(casa.automazioni, comandi)
       }
     }
@@ -109,14 +116,14 @@ fun SchermataCasa(
 }
 
 @Composable
-private fun Menu(scelta: Pagina, onPagina: (Pagina) -> Unit, onBlocca: () -> Unit) {
+private fun Menu(pagine: List<Pagina>, scelta: Pagina, onPagina: (Pagina) -> Unit, onBlocca: () -> Unit) {
   Column(
     Modifier.width(96.dp).fillMaxHeight().vetro(32.dp).padding(8.dp),
     Arrangement.spacedBy(8.dp),
     Alignment.CenterHorizontally,
   ) {
     Sigillo(56.dp, Modifier.padding(vertical = 6.dp))
-    for (p in Pagina.entries) VoceMenu(p.icona, p.nome, p == scelta) { onPagina(p) }
+    for (p in pagine) VoceMenu(p.icona, p.nome, p == scelta) { onPagina(p) }
     Spacer(Modifier.weight(1f))
     VoceMenu(R.drawable.ic_blocca, "Blocca", false, Colori.vetroForte, onBlocca)
   }

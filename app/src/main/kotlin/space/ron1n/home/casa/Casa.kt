@@ -37,6 +37,8 @@ data class Dispositivo(
   val percento: Int? = null,
   /** Cosa si può regolare, solo per le luci. */
   val regola: Regola? = null,
+  /** Quanto assorbe adesso una presa che misura. */
+  val watt: Int? = null,
 ) {
   /** Un dispositivo che non risponde non è "spento" (HOME-006). */
   val raggiungibile
@@ -136,6 +138,7 @@ data class Casa(
   val lettori: List<Lettore> = emptyList(),
   val console: Console? = null,
   val ron1nos: Ron1nos? = null,
+  val consumi: List<Consumo> = emptyList(),
   val automazioni: List<Automazione> = emptyList(),
   val meteo: Meteo? = null,
 ) {
@@ -154,6 +157,9 @@ data class Registro(
   val console: Set<String> = emptySet(),
   /** I sensori dell'account PlayStation, per nome interno (`trophy_level`…). */
   val account: Map<String, String> = emptyMap(),
+  /** Il dispositivo di ogni entità, e il nome di ogni dispositivo. */
+  val apparecchi: Map<String, String> = emptyMap(),
+  val nomi: Map<String?, String> = emptyMap(),
 )
 
 /**
@@ -183,10 +189,12 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   val aree = dispositivi.associate { it.jsonObject.testo("id") to it.jsonObject.testo("area_id") }
   val stanze = mutableMapOf<String, String>()
   val nascoste = mutableSetOf<String>()
+  val apparecchi = mutableMapOf<String, String>()
   val playstation = mutableMapOf<String?, MutableMap<String, String>>()
   for (voce in (entita["entities"] as? JsonArray).orEmpty()) {
     val e = voce.jsonObject
     val id = e.testo("ei") ?: continue
+    e.testo("di")?.let { apparecchi[id] = it }
     if (e.testo("pl") == "playstation_network") {
       e.testo("tk")?.let { playstation.getOrPut(e.testo("di")) { mutableMapOf() }[it] = id }
     }
@@ -200,7 +208,9 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   // Anche gli amici aggiunti hanno livello e trofei: solo l'account ha l'abbonamento.
   val account = playstation.values.firstOrNull { "ps_plus_status" in it }.orEmpty()
   val console = playstation.values.flatMap { it.values }.filter { it.startsWith("media_player.") }.toSet()
-  return Registro(stanze, nascoste, console, account)
+  val nomiApparecchi =
+    dispositivi.mapNotNull { d -> d.jsonObject.run { (testo("name_by_user") ?: testo("name"))?.let { testo("id") to it } } }.toMap()
+  return Registro(stanze, nascoste, console, account, apparecchi, nomiApparecchi)
 }
 
 private val INTEGRAZIONI_ROBOT = setOf("roborock")
@@ -214,7 +224,14 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
   val visibili = entita.filterKeys { it !in registro.nascoste }
   fun nome(id: String, e: Entita) = e.attributi["friendly_name"]?.testo() ?: id.substringAfter('.')
 
+  val consumi = consumi(visibili, registro)
   val scene = visibili.filterKeys { it.startsWith("scene.") }.map { (id, e) -> Scena(id, nome(id, e)) }
+  // Una ciabatta misura tutte le sue prese insieme: il dato va solo nella pagina Consumi.
+  val prese = visibili.keys.filter { it.startsWith("switch.") }.groupingBy { registro.apparecchi[it] }.eachCount()
+  fun watt(id: String, tipo: Tipo): Int? {
+    val apparecchio = registro.apparecchi[id]?.takeIf { tipo == Tipo.PRESA && prese[it] == 1 } ?: return null
+    return consumi.firstOrNull { registro.apparecchi[it.potenza] == apparecchio }?.watt?.roundToInt()
+  }
   val dispositivi =
     visibili.mapNotNull { (id, e) ->
       val tipo = TIPI[id.substringBefore('.')] ?: return@mapNotNull null
@@ -227,7 +244,9 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
           Tipo.PRESA,
           Tipo.TV -> null
         }
-      Dispositivo(id, nome(id, e), registro.stanze[id], tipo, e.stato, percento, if (tipo == Tipo.LUCE) regola(e) else null)
+      // Una presa sola prende il nome del dispositivo: "PC", non "PC Presa".
+      val presa = registro.apparecchi[id]?.takeIf { tipo == Tipo.PRESA && prese[it] == 1 }
+      Dispositivo(id, registro.nomi[presa] ?: nome(id, e), registro.stanze[id], tipo, e.stato, percento, if (tipo == Tipo.LUCE) regola(e) else null, watt(id, tipo))
     }
   return Casa(
     scene.sortedWith(compareBy({ s -> PRIME.indexOf(s.nome.lowercase()).let { if (it < 0) PRIME.size else it } }, { it.nome })),
@@ -236,6 +255,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
       .sortedWith(compareBy({ !it.suona }, { it.nome })),
     console(visibili, registro),
     ron1nos(entita),
+    consumi,
     visibili
       .filterKeys { it.startsWith("automation.") }
       .map { (id, e) -> Automazione(id, nome(id, e), e.stato == "on", e.stato == "on" || e.stato == "off") }
@@ -400,7 +420,7 @@ fun Dispositivo.descrizione(): String {
       percento != null -> null
       else -> "Accesa"
     }
-  return listOfNotNull(stanza, testo, percento?.takeIf { raggiungibile }?.let { "$it%" }).joinToString(" · ")
+  return listOfNotNull(stanza, testo, percento?.takeIf { raggiungibile }?.let { "$it%" }, watt?.takeIf { acceso }?.let { "$it W" }).joinToString(" · ")
 }
 
 private val STATI_ROBOT =

@@ -154,6 +154,7 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
         rete,
         chiama = ha::chiama,
         immagine = ha::immagine,
+        storico = ha::storico,
         nuvio = statoNuvio,
         azioniNuvio = azioniNuvio,
         onCambiaAccesso = { cambiaAccesso(null) },

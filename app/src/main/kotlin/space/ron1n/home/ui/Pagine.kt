@@ -178,7 +178,7 @@ private fun RiquadroDispositivo(
 }
 
 @Composable
-private fun Scelta(nome: String, scelta: Boolean, onClick: () -> Unit) {
+fun Scelta(nome: String, scelta: Boolean, onClick: () -> Unit) {
   Box(
     Modifier.toccabile(28.dp, nome, onClick = onClick)
       .vetro(28.dp, if (scelta) Colori.chiaro else Colori.vetro)

@@ -24,6 +24,8 @@ object Colori {
   val vetro = Color.White.copy(alpha = 0.09f)
   val vetroForte = Color.White.copy(alpha = 0.14f)
   val vetroAttivo = Color.White.copy(alpha = 0.24f)
+  /** Le barre di un grafico non in evidenza. */
+  val barra = Color.White.copy(alpha = 0.45f)
   val bordo = Color.White.copy(alpha = 0.12f)
   /** Il pannello sopra le schermate: pieno, qui la sfocatura non c'è. */
   val sopra = Color(0xFF1B1616)
