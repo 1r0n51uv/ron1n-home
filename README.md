@@ -33,6 +33,9 @@ versionato) `NUVIO_URL` e `NUVIO_CHIAVE`, l'indirizzo e la chiave pubblica del
 servizio di Nuvio. Senza, l'app funziona e il widget non compare. L'account si
 collega dal tablet con un codice; nomi e locandine vengono da Cinemeta.
 
+Per far chiedere conferma prima di spegnere un dispositivo, per esempio la presa
+di un computer, dai alla sua entità in Home Assistant l'etichetta `conferma`.
+
 ## Prove con Home Assistant
 
 I test non usano mai quello di casa. Con un'istanza di prova che ha `demo:` nella

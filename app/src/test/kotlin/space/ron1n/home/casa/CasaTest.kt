@@ -254,6 +254,18 @@ class CasaTest {
   }
 
   @Test
+  fun `chiede conferma solo per le entità con l'etichetta`() {
+    val registro =
+      registro(
+        elenco("[]"),
+        elenco("[]"),
+        oggetto("""{"entities":[{"ei":"switch.a","pl":"demo","lb":["altro","conferma"]},{"ei":"switch.b","pl":"demo","lb":[]}]}"""),
+      )
+    val casa = casa(applica(emptyMap(), oggetto("""{"a":{"switch.a":{"s":"on","a":{}},"switch.b":{"s":"on","a":{}}}}""")), registro)
+    assertEquals(listOf("switch.a"), casa.dispositivi.filter { it.conferma }.map { it.id })
+  }
+
+  @Test
   fun `i numeri di ron1nOS, e niente widget senza`() {
     fun con(stati: String) = casa(applica(emptyMap(), oggetto("""{"a":{$stati}}""")), Registro()).ron1nos
     val dati =

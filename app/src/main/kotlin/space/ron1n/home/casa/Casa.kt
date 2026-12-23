@@ -39,6 +39,8 @@ data class Dispositivo(
   val regola: Regola? = null,
   /** Quanto assorbe adesso una presa che misura. */
   val watt: Int? = null,
+  /** Prima di spegnerlo si chiede conferma: in Home Assistant ha l'etichetta "conferma". */
+  val conferma: Boolean = false,
 ) {
   /** Un dispositivo che non risponde non è "spento" (HOME-006). */
   val raggiungibile
@@ -157,6 +159,8 @@ data class Registro(
   val console: Set<String> = emptySet(),
   /** I sensori dell'account PlayStation, per nome interno (`trophy_level`…). */
   val account: Map<String, String> = emptyMap(),
+  /** Le entità da spegnere solo dopo una conferma. */
+  val confermate: Set<String> = emptySet(),
   /** Il dispositivo di ogni entità, e il nome di ogni dispositivo. */
   val apparecchi: Map<String, String> = emptyMap(),
   val nomi: Map<String?, String> = emptyMap(),
@@ -190,11 +194,13 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   val stanze = mutableMapOf<String, String>()
   val nascoste = mutableSetOf<String>()
   val apparecchi = mutableMapOf<String, String>()
+  val confermate = mutableSetOf<String>()
   val playstation = mutableMapOf<String?, MutableMap<String, String>>()
   for (voce in (entita["entities"] as? JsonArray).orEmpty()) {
     val e = voce.jsonObject
     val id = e.testo("ei") ?: continue
     e.testo("di")?.let { apparecchi[id] = it }
+    if ((e["lb"] as? JsonArray).orEmpty().any { it.testo() == "conferma" }) confermate += id
     if (e.testo("pl") == "playstation_network") {
       e.testo("tk")?.let { playstation.getOrPut(e.testo("di")) { mutableMapOf() }[it] = id }
     }
@@ -210,7 +216,7 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   val console = playstation.values.flatMap { it.values }.filter { it.startsWith("media_player.") }.toSet()
   val nomiApparecchi =
     dispositivi.mapNotNull { d -> d.jsonObject.run { (testo("name_by_user") ?: testo("name"))?.let { testo("id") to it } } }.toMap()
-  return Registro(stanze, nascoste, console, account, apparecchi, nomiApparecchi)
+  return Registro(stanze, nascoste, console, account, confermate, apparecchi, nomiApparecchi)
 }
 
 private val INTEGRAZIONI_ROBOT = setOf("roborock")
@@ -246,7 +252,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
         }
       // Una presa sola prende il nome del dispositivo: "PC", non "PC Presa".
       val presa = registro.apparecchi[id]?.takeIf { tipo == Tipo.PRESA && prese[it] == 1 }
-      Dispositivo(id, registro.nomi[presa] ?: nome(id, e), registro.stanze[id], tipo, e.stato, percento, if (tipo == Tipo.LUCE) regola(e) else null, watt(id, tipo))
+      Dispositivo(id, registro.nomi[presa] ?: nome(id, e), registro.stanze[id], tipo, e.stato, percento, if (tipo == Tipo.LUCE) regola(e) else null, watt(id, tipo), id in registro.confermate)
     }
   return Casa(
     scene.sortedWith(compareBy({ s -> PRIME.indexOf(s.nome.lowercase()).let { if (it < 0) PRIME.size else it } }, { it.nome })),

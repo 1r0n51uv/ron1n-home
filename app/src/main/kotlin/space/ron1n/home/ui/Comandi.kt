@@ -56,7 +56,19 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
     avviso = null
   }
 
+  /** Il dispositivo che si sta per spegnere, finché non si risponde. */
+  var daConfermare by mutableStateOf<Dispositivo?>(null)
+
   fun tocca(d: Dispositivo) {
+    if (d.conferma && d.acceso && d.raggiungibile) daConfermare = d else esegui(d)
+  }
+
+  fun conferma() {
+    daConfermare?.let(::esegui)
+    daConfermare = null
+  }
+
+  private fun esegui(d: Dispositivo) {
     val (dominio, servizio) = d.comando()
     comanda(d, dominio, servizio)
   }

@@ -112,6 +112,19 @@ fun SchermataCasa(
       onChiudi = { aperta = null },
     )
   }
+  // Se nel frattempo si è spento da sé non c'è più niente da chiedere.
+  comandi.daConfermare?.let { d -> casa.dispositivi.firstOrNull { it.id == d.id && it.acceso } }?.let { d ->
+    Sopra(onChiudi = { comandi.daConfermare = null }) {
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicText("Spengo ${d.nome}?", style = titolo(26.sp))
+        BasicText("Toglie corrente a quello che è attaccato", style = testo(17.sp, Colori.tenue))
+      }
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+        Pulsante("Annulla", { comandi.daConfermare = null }, Modifier.weight(1f))
+        Pulsante("Spegni", comandi::conferma, Modifier.weight(1f), primario = true)
+      }
+    }
+  }
   if (nuvioAperto && nuvio != null && azioniNuvio != null) PannelloNuvio(nuvio, azioniNuvio) { nuvioAperto = false }
 }
 

@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+- Conferma prima di spegnere i dispositivi con l'etichetta "conferma" in Home Assistant
+  ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
 - Pagina Consumi: potenza delle ultime 24 ore ed energia degli ultimi 7 giorni di
   ogni presa che misura, e i watt sul suo riquadro
   ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
