@@ -28,6 +28,8 @@ object Colori {
   /** Il pannello sopra le schermate: pieno, qui la sfocatura non c'è. */
   val sopra = Color(0xFF1B1616)
   val velo = Color.Black.copy(alpha = 0.6f)
+  /** Sulla home sfocata, perché ora e pulsanti si leggano anche sopra i riquadri chiari. */
+  val veloBlocco = Color.Black.copy(alpha = 0.5f)
   val luce = Color(0xFFFFC27A)
   val bagliore = Color(0xFF8A1414)
 }

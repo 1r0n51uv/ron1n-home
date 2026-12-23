@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+- Schermata bloccata e PIN con la home sfocata dietro, aggiornata dal vivo
+  ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
 - Widget ron1nOS: calorie del giorno, download e stato del server, letti da Home
   Assistant ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
 - Widget "Continua a guardare" di Nuvio: i titoli lasciati a metà, collegando

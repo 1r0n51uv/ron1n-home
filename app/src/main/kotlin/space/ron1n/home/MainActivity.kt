@@ -42,6 +42,7 @@ import space.ron1n.home.ui.Bloccato
 import space.ron1n.home.ui.Fondo
 import space.ron1n.home.ui.InserisciPin
 import space.ron1n.home.ui.SchermataCasa
+import space.ron1n.home.ui.Sfocata
 
 private enum class Schermata {
   BLOCCATO,
@@ -132,8 +133,8 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
         )
       }
     }
-  LaunchedEffect(nuvio, schermata == Schermata.CASA) {
-    while (nuvio != null && schermata == Schermata.CASA) {
+  LaunchedEffect(nuvio) {
+    while (nuvio != null) {
       nuvio.aggiorna()
       delay(OGNI_QUANTO_NUVIO_MS)
     }
@@ -146,7 +147,24 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
   }
   BackHandler { blocca() }
 
+  val home: @Composable () -> Unit = {
+    if (ha != null && rete != null) {
+      SchermataCasa(
+        casa,
+        rete,
+        chiama = ha::chiama,
+        immagine = ha::immagine,
+        nuvio = statoNuvio,
+        azioniNuvio = azioniNuvio,
+        onCambiaAccesso = { cambiaAccesso(null) },
+        onBlocca = blocca,
+      )
+    }
+  }
+
   Fondo {
+    // Da bloccato la casa si intravede, sfocata, senza leggerla né toccarla.
+    if (schermata != Schermata.CASA && ha != null) Sfocata { Fondo { home() } }
     when (schermata) {
       Schermata.BLOCCATO ->
         Bloccato(
@@ -169,16 +187,7 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
             onBlocca = blocca,
           )
         } else {
-          SchermataCasa(
-            casa,
-            rete,
-            chiama = ha::chiama,
-            immagine = ha::immagine,
-            nuvio = statoNuvio,
-            azioniNuvio = azioniNuvio,
-            onCambiaAccesso = { cambiaAccesso(null) },
-            onBlocca = blocca,
-          )
+          home()
         }
     }
   }

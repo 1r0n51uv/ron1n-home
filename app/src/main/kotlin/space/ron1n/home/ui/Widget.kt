@@ -61,16 +61,21 @@ fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modif
         if (comandi.inCorso(robot.id)) Caricamento(Colori.suRosso, Modifier.matchParentSize())
       }
       Column(Modifier.weight(1f)) {
-        BasicText(robot.nome, style = testo(18.sp, peso = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(robot.copy(stanza = null).descrizione(), style = testo(15.sp, Colori.tenue), maxLines = 1)
+        BasicText(robot.nome, style = testo(18.sp, peso = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(
+          robot.copy(stanza = null).descrizione(),
+          style = testo(15.sp, if (robot.raggiungibile) Colori.tenue else Colori.rossoTesto),
+          maxLines = 2,
+        )
       }
+      if (!robot.raggiungibile) return@Row
       if (robot.acceso) {
-        Tondo(R.drawable.ic_pausa, "Metti in pausa") { comandi.comanda(robot, "vacuum", "pause") }
+        Tondo(R.drawable.ic_pausa, "Metti in pausa", lato = 48.dp) { comandi.comanda(robot, "vacuum", "pause") }
       } else {
-        Tondo(R.drawable.ic_riprendi, "Pulisci") { comandi.comanda(robot, "vacuum", "start") }
+        Tondo(R.drawable.ic_riprendi, "Pulisci", lato = 48.dp) { comandi.comanda(robot, "vacuum", "start") }
       }
       if (robot.stato != "docked" && robot.stato != "returning") {
-        Tondo(R.drawable.ic_casa, "Torna alla base") { comandi.comanda(robot, "vacuum", "return_to_base") }
+        Tondo(R.drawable.ic_casa, "Torna alla base", lato = 48.dp) { comandi.comanda(robot, "vacuum", "return_to_base") }
       }
     }
   }
