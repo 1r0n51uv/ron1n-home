@@ -220,6 +220,7 @@ class CasaTest {
           {"ei":"media_player.ps5","pl":"playstation_network","di":"c","tk":"playstation"},
           {"ei":"sensor.amico_livello","pl":"playstation_network","di":"b","tk":"trophy_level"},
           {"ei":"sensor.livello","pl":"playstation_network","di":"a","tk":"trophy_level"},
+          {"ei":"image.gioco","pl":"playstation_network","di":"a","tk":"now_playing_image"},
           {"ei":"sensor.gioco","pl":"playstation_network","di":"a","tk":"now_playing"},
           {"ei":"sensor.ultima","pl":"playstation_network","di":"a","tk":"last_online"},
           {"ei":"binary_sensor.plus","pl":"playstation_network","di":"a","tk":"ps_plus_status"}]}""",
@@ -245,8 +246,9 @@ class CasaTest {
     val spenta = casa(applica(entita, oggetto("""{"c":{"media_player.ps5":{"+":{"s":"off"}}}}""")), registro).console!!
     assertNull(spenta.gioco)
     assertEquals("Spenta · ieri 22:10", spenta.descrizione(adesso))
-    val nascosta = applica(entita, oggetto("""{"a":{"sensor.gioco":{"s":"Altro gioco","a":{}}},"c":{"media_player.ps5":{"+":{"s":"off"}}}}"""))
+    val nascosta = applica(entita, oggetto("""{"a":{"sensor.gioco":{"s":"Altro gioco","a":{}},"image.gioco":{"s":"x","a":{"entity_picture":"/copertina"}}},"c":{"media_player.ps5":{"+":{"s":"off"}}}}"""))
     assertEquals("Altro gioco", casa(nascosta, registro).console!!.gioco)
+    assertEquals("/copertina", casa(nascosta, registro).console!!.copertina)
     assertEquals("In gioco", casa(nascosta, registro).console!!.descrizione(adesso))
     assertEquals("Non raggiungibile", spenta.copy(stato = "unavailable").descrizione(adesso))
   }

@@ -300,7 +300,8 @@ private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
     e.stato,
     // Con il profilo "non in linea" la console risulta spenta, ma il gioco a volte arriva lo stesso.
     e.attributi["media_title"]?.testo()?.takeIf { e.stato == "playing" } ?: sensore("now_playing"),
-    e.attributi["entity_picture"]?.testo()?.takeIf { e.stato == "playing" },
+    if (e.stato == "playing") e.attributi["entity_picture"]?.testo()
+    else sensore("now_playing")?.let { entita[registro.account["now_playing_image"]]?.attributi?.get("entity_picture")?.testo() },
     numero("trophy_level"),
     numero("trophy_level_progress"),
     listOf("platinum", "gold", "silver", "bronze").mapNotNull { numero("earned_trophies_$it") },
