@@ -1,5 +1,6 @@
 package space.ron1n.home
 
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
@@ -9,26 +10,36 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import space.ron1n.home.casa.Accesso
+import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.HomeAssistant
+import space.ron1n.home.casa.Rete
+import space.ron1n.home.casa.comando
+import space.ron1n.home.casa.entra
+import space.ron1n.home.casa.riassunto
+import space.ron1n.home.ui.AccessoCasa
 import space.ron1n.home.ui.Bloccato
 import space.ron1n.home.ui.Fondo
 import space.ron1n.home.ui.InserisciPin
-import space.ron1n.home.ui.Tablet
+import space.ron1n.home.ui.SchermataCasa
 
 private enum class Schermata {
   BLOCCATO,
   PIN,
-  TABLET,
+  CASA,
 }
 
 class MainActivity : ComponentActivity() {
@@ -38,8 +49,8 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    val pin = ArchivioPin(getSharedPreferences("pannello", MODE_PRIVATE))
-    setContent { Pannello(pin, ultimoTocco) }
+    val preferenze = getSharedPreferences("pannello", MODE_PRIVATE)
+    setContent { Pannello(preferenze, ultimoTocco) }
   }
 
   override fun onUserInteraction() {
@@ -57,10 +68,31 @@ class MainActivity : ComponentActivity() {
   }
 }
 
+/** L'accesso a Home Assistant salvato sul tablet, nella memoria privata dell'app. */
+private var SharedPreferences.accesso: Accesso?
+  get() = getString("token", null)?.let { Accesso(getString("indirizzo", null).orEmpty(), it) }
+  set(nuovo) = edit {
+    // L'indirizzo resta, così per rientrare non va riscritto.
+    if (nuovo != null) putString("indirizzo", nuovo.indirizzo)
+    putString("token", nuovo?.token)
+  }
+
 @Composable
-private fun Pannello(pin: ArchivioPin, ultimoTocco: Long) {
+private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
+  val pin = remember { ArchivioPin(preferenze) }
   var schermata by remember { mutableStateOf(Schermata.BLOCCATO) }
   val blocca = { schermata = Schermata.BLOCCATO }
+
+  var accesso by remember { mutableStateOf(preferenze.accesso) }
+  fun cambiaAccesso(nuovo: Accesso?) {
+    preferenze.accesso = nuovo
+    accesso = nuovo
+  }
+  val ha = remember(accesso) { accesso?.let(::HomeAssistant) }
+  val casa = ha?.casa?.collectAsState()?.value ?: Casa()
+  val rete = ha?.rete?.collectAsState()?.value
+  LaunchedEffect(ha) { ha?.collega() }
+  LaunchedEffect(rete) { if (rete == Rete.REVOCATA) cambiaAccesso(null) }
 
   LaunchedEffect(schermata, ultimoTocco) {
     if (schermata == Schermata.BLOCCATO) return@LaunchedEffect
@@ -71,9 +103,38 @@ private fun Pannello(pin: ArchivioPin, ultimoTocco: Long) {
 
   Fondo {
     when (schermata) {
-      Schermata.BLOCCATO -> Bloccato(onSblocca = { schermata = if (BuildConfig.CHIEDI_PIN) Schermata.PIN else Schermata.TABLET })
-      Schermata.PIN -> SchermataPin(pin, onSbloccato = { schermata = Schermata.TABLET }, onIndietro = blocca)
-      Schermata.TABLET -> Tablet(onBlocca = blocca)
+      Schermata.BLOCCATO ->
+        Bloccato(
+          stato =
+            when (rete) {
+              null -> "Casa da collegare"
+              Rete.COLLEGATO -> casa.riassunto()
+              Rete.IN_CORSO -> "Mi collego"
+              else -> "Collegamento perso"
+            },
+          onSblocca = { schermata = if (BuildConfig.CHIEDI_PIN) Schermata.PIN else Schermata.CASA },
+        )
+      Schermata.PIN -> SchermataPin(pin, onSbloccato = { schermata = Schermata.CASA }, onIndietro = blocca)
+      Schermata.CASA ->
+        if (ha == null || rete == null) {
+          AccessoCasa(
+            preferenze.getString("indirizzo", null).orEmpty(),
+            onEntra = { indirizzo, nome, password -> cambiaAccesso(entra(indirizzo, nome, password)) },
+            onBlocca = blocca,
+          )
+        } else {
+          SchermataCasa(
+            casa,
+            rete,
+            onScena = { ha.chiama("scene", "turn_on", it.id) },
+            onDispositivo = {
+              val (dominio, servizio) = it.comando()
+              ha.chiama(dominio, servizio, it.id)
+            },
+            onCambiaAccesso = { cambiaAccesso(null) },
+            onBlocca = blocca,
+          )
+        }
     }
   }
 }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -34,11 +32,8 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import space.ron1n.home.CIFRE_PIN
-import space.ron1n.home.infoTablet
 
 private val ORA = DateTimeFormatter.ofPattern("HH:mm")
 private val DATA = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
@@ -54,10 +49,12 @@ private fun adesso(): LocalDateTime {
   return ora
 }
 
+@Composable fun oraAdesso(): String = adesso().format(ORA)
+
 private fun LocalDateTime.data() = format(DATA).replaceFirstChar { it.titlecase(Locale.ITALIAN) }
 
 @Composable
-fun Bloccato(onSblocca: () -> Unit) {
+fun Bloccato(stato: String, onSblocca: () -> Unit) {
   val ora = adesso()
   Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp)) {
     Sigillo(64.dp)
@@ -66,7 +63,7 @@ fun Bloccato(onSblocca: () -> Unit) {
     BasicText(ora.data(), style = testo(28.sp, Colori.tenue))
     Spacer(Modifier.weight(1f))
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-      BasicText("Prima prova · nessun dispositivo collegato", style = testo(18.sp, Colori.tenue))
+      BasicText(stato, style = testo(18.sp, Colori.tenue))
       Pulsante("Sblocca", onSblocca, primario = true)
     }
   }
@@ -148,31 +145,6 @@ private fun Tasto(tasto: Char, onClick: () -> Unit) {
       BasicText("Canc", style = testo(20.sp))
     } else {
       BasicText(tasto.toString(), style = numeri(40.sp))
-    }
-  }
-}
-
-/** Dati del tablet, finché il pannello non è collegato a Home Assistant. */
-@Composable
-fun Tablet(onBlocca: () -> Unit) {
-  val contesto = LocalContext.current
-  val voci by produceState(emptyList()) { value = withContext(Dispatchers.Default) { infoTablet(contesto) } }
-
-  Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp), Arrangement.spacedBy(24.dp)) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-      Column {
-        BasicText("Il pannello funziona", style = titolo(40.sp))
-        BasicText("Dispositivi e scene arrivano con Home Assistant", style = testo(20.sp, Colori.tenue))
-      }
-      Pulsante("Blocca", onBlocca)
-    }
-    Column(Modifier.fillMaxWidth().vetro().verticalScroll(rememberScrollState()).padding(28.dp)) {
-      for ((nome, valore) in voci) {
-        Row(Modifier.fillMaxWidth().height(48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-          BasicText(nome, style = testo(20.sp, Colori.tenue))
-          BasicText(valore, style = numeri(20.sp))
-        }
-      }
     }
   }
 }
