@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import space.ron1n.home.casa.Punto
 
 /** Oltre questo intervallo senza dati la linea si interrompe. */
@@ -51,6 +52,10 @@ fun Linea(punti: List<Punto>, inizio: Long, fine: Long, massimo: Double, scelto:
     }
   }
 }
+
+/** Il punto più vicino a [istante], se lì ci sono dati. */
+internal fun vicino(punti: List<Punto>, istante: Long): Punto? =
+  punti.minByOrNull { abs(it.inizio - istante) }?.takeIf { abs(it.inizio - istante) <= BUCO_MS }
 
 internal fun tratti(punti: List<Punto>): List<List<Punto>> {
   val tratti = mutableListOf<MutableList<Punto>>()

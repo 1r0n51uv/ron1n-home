@@ -28,7 +28,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.ErroreCasa
@@ -40,6 +39,7 @@ import space.ron1n.home.casa.scala
 import space.ron1n.home.casa.watt
 
 private const val OGNI_MS = 5 * 60_000L
+private const val PUNTI_IN_UN_ORA = 12
 private const val UN_GIORNO_MS = 24 * 60 * 60_000L
 private val ORA = DateTimeFormatter.ofPattern("HH:mm")
 private val GIORNO = DateTimeFormatter.ofPattern("EEE", Locale.ITALIAN)
@@ -89,17 +89,19 @@ private fun Giornata(c: Consumo, storico: List<Punto>, caricato: Boolean) {
   val inizio = fine - UN_GIORNO_MS
   // Le medie arrivano ogni 5 minuti: l'ultimo punto è il valore di adesso.
   val punti = storico.filter { it.inizio >= inizio } + listOfNotNull(c.watt?.let { Punto(fine, it) })
-  val scelto = dito?.let { d -> punti.minByOrNull { abs(it.inizio - (inizio + (d * UN_GIORNO_MS).toLong())) } }
+  val istante = dito?.let { inizio + (it * UN_GIORNO_MS).toLong() }
+  val scelto = istante?.let { vicino(punti, it) }
   val massimo = scala(punti.maxOfOrNull { it.valore } ?: 0.0, 10.0)
 
   Intestazione(
     c,
     when {
       scelto != null -> watt(scelto.valore)
+      istante != null -> "Nessun dato"
       c.watt != null -> watt(c.watt)
       else -> "Non risponde"
     },
-    scelto?.let { ora(it.inizio) } ?: "adesso",
+    (scelto?.inizio ?: istante)?.let(::ora) ?: "adesso",
   )
   Linea(
     punti,
@@ -112,7 +114,7 @@ private fun Giornata(c: Consumo, storico: List<Punto>, caricato: Boolean) {
     },
   )
   Assi(listOf(ora(inizio), ora((inizio + fine) / 2), "adesso"), "fondo scala ${watt(massimo)}")
-  if (caricato && storico.size < 2) BasicText("Raccolgo i dati, il grafico si riempie con le ore", style = testo(14.sp, Colori.tenue))
+  if (caricato && storico.size < PUNTI_IN_UN_ORA) BasicText("Raccolgo i dati, il grafico si riempie con le ore", style = testo(14.sp, Colori.tenue))
 }
 
 @Composable
