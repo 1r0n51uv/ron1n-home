@@ -147,11 +147,7 @@ fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?) {
           BasicText("Livello ${console.livello}", style = testo(15.sp, peso = FontWeight.SemiBold))
           console.progresso?.let { BasicText("$it%", style = numeri(15.sp)) }
         }
-        console.progresso?.let {
-          Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Colori.vetroForte)) {
-            Box(Modifier.fillMaxWidth(it.coerceIn(0, 100) / 100f).height(6.dp).background(Colori.chiaro))
-          }
-        }
+        console.progresso?.let { Avanzamento(it) }
       }
     }
     if (console.trofei.size == TROFEI.size) {
@@ -169,15 +165,23 @@ fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?) {
 
 private val TROFEI = listOf("Platino", "Oro", "Argento", "Bronzo")
 
+/** Una barra da 0 a 100. */
 @Composable
-private fun Scheda(modifier: Modifier = Modifier, contenuto: @Composable () -> Unit) {
+fun Avanzamento(percento: Int, modifier: Modifier = Modifier) {
+  Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Colori.vetroForte)) {
+    Box(Modifier.fillMaxWidth(percento.coerceIn(0, 100) / 100f).height(6.dp).background(Colori.chiaro))
+  }
+}
+
+@Composable
+fun Scheda(modifier: Modifier = Modifier, contenuto: @Composable () -> Unit) {
   Column(modifier.fillMaxWidth().vetro(28.dp).padding(16.dp), Arrangement.spacedBy(14.dp)) { contenuto() }
 }
 
 private val copertine = LruCache<String, ImageBitmap>(12)
 
 @Composable
-private fun Copertina(
+fun Copertina(
   percorso: String?,
   immagine: suspend (String) -> ByteArray?,
   @DrawableRes senza: Int = R.drawable.ic_riprendi,

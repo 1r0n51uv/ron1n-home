@@ -13,6 +13,14 @@ val firma =
     if (file.exists()) file.inputStream().use(::load)
   }
 
+// Indirizzo e chiave pubblica di Nuvio, da local.properties. Senza, l'app si
+// compila lo stesso e il widget di Nuvio non c'è.
+val locali =
+  Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use(::load)
+  }
+
 android {
   namespace = "space.ron1n.home"
   compileSdk {
@@ -25,6 +33,8 @@ android {
     targetSdk = 36
     versionCode = 4
     versionName = "0.3.0"
+    buildConfigField("String", "NUVIO_URL", "\"${locali.getProperty("NUVIO_URL", "")}\"")
+    buildConfigField("String", "NUVIO_CHIAVE", "\"${locali.getProperty("NUVIO_CHIAVE", "")}\"")
   }
 
   signingConfigs {

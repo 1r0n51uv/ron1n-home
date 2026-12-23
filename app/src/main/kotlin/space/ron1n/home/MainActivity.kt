@@ -15,13 +15,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import space.ron1n.home.casa.Accesso
 import space.ron1n.home.casa.Casa
@@ -30,7 +33,11 @@ import space.ron1n.home.casa.Rete
 import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.entra
 import space.ron1n.home.casa.riassunto
+import space.ron1n.home.nuvio.AccessoNuvio
+import space.ron1n.home.nuvio.Nuvio
+import space.ron1n.home.nuvio.ServizioNuvio
 import space.ron1n.home.ui.AccessoCasa
+import space.ron1n.home.ui.AzioniNuvio
 import space.ron1n.home.ui.Bloccato
 import space.ron1n.home.ui.Fondo
 import space.ron1n.home.ui.InserisciPin
@@ -77,6 +84,16 @@ private var SharedPreferences.accesso: Accesso?
     putString("token", nuovo?.token)
   }
 
+/** Quello che serve per rientrare in Nuvio senza un altro codice. */
+private var SharedPreferences.nuvio: AccessoNuvio?
+  get() = getString("nuvio", null)?.let { AccessoNuvio(it, getInt("nuvioProfilo", 0).takeIf { p -> p > 0 }) }
+  set(nuovo) = edit {
+    putString("nuvio", nuovo?.token)
+    putInt("nuvioProfilo", nuovo?.profilo ?: 0)
+  }
+
+private const val OGNI_QUANTO_NUVIO_MS = 5 * 60_000L
+
 @Composable
 private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
   val pin = remember { ArchivioPin(preferenze) }
@@ -93,6 +110,34 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
   val rete = ha?.rete?.collectAsState()?.value
   LaunchedEffect(ha) { ha?.collega() }
   LaunchedEffect(rete) { if (rete == Rete.REVOCATA) cambiaAccesso(null) }
+
+  // Senza indirizzo e chiave in local.properties Nuvio non c'è e non occupa spazio.
+  val nuvio = remember {
+    ServizioNuvio(BuildConfig.NUVIO_URL, BuildConfig.NUVIO_CHIAVE)
+      .takeIf { it.indirizzo.isNotEmpty() && it.chiave.isNotEmpty() }
+      ?.let { Nuvio(it, preferenze.nuvio) { nuovo -> preferenze.nuvio = nuovo } }
+  }
+  val statoNuvio = nuvio?.stato?.collectAsState()?.value
+  // Qui e non nella schermata: il codice resta valido anche se il pannello si blocca.
+  val ambito = rememberCoroutineScope()
+  val azioniNuvio =
+    remember(nuvio) {
+      var collegamento: Job? = null
+      nuvio?.let {
+        AzioniNuvio(
+          collega = { collegamento = ambito.launch { it.collega() } },
+          annulla = { collegamento?.cancel() },
+          scegli = { profilo -> ambito.launch { it.scegli(profilo) } },
+          scollega = it::scollega,
+        )
+      }
+    }
+  LaunchedEffect(nuvio, schermata == Schermata.CASA) {
+    while (nuvio != null && schermata == Schermata.CASA) {
+      nuvio.aggiorna()
+      delay(OGNI_QUANTO_NUVIO_MS)
+    }
+  }
 
   LaunchedEffect(schermata, ultimoTocco) {
     if (schermata == Schermata.BLOCCATO) return@LaunchedEffect
@@ -129,6 +174,8 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
             rete,
             chiama = ha::chiama,
             immagine = ha::immagine,
+            nuvio = statoNuvio,
+            azioniNuvio = azioniNuvio,
             onCambiaAccesso = { cambiaAccesso(null) },
             onBlocca = blocca,
           )

@@ -33,6 +33,7 @@ import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Tipo
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.descrizione
+import space.ron1n.home.nuvio.StatoNuvio
 
 /** Scene e dispositivi stanza per stanza (HOME-005), con i widget a destra (HOME-015). */
 @Composable
@@ -42,10 +43,12 @@ fun PaginaCasa(
   comandi: Comandi,
   immagine: suspend (String) -> ByteArray?,
   onRegola: (Dispositivo) -> Unit,
+  nuvio: StatoNuvio?,
+  onNuvio: () -> Unit,
 ) {
   val robot = casa.dispositivi.filter { it.tipo == Tipo.ROBOT }
   val altri = casa.dispositivi - robot.toSet()
-  val conWidget = robot.isNotEmpty() || casa.lettori.isNotEmpty() || casa.console != null
+  val conWidget = robot.isNotEmpty() || casa.lettori.isNotEmpty() || casa.console != null || nuvio != null
 
   Row(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp)) {
     val colonne = if (conWidget) 3 else 4
@@ -79,6 +82,7 @@ fun PaginaCasa(
         for (l in casa.lettori) WidgetLettore(l, comandi, immagine)
         casa.console?.let { WidgetConsole(it, immagine) }
         for (r in robot) WidgetRobot(r, comandi)
+        if (nuvio != null) WidgetNuvio(nuvio, immagine, onNuvio)
       }
     }
   }

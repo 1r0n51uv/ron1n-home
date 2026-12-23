@@ -41,6 +41,7 @@ import space.ron1n.home.casa.Rete
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.riassunto
+import space.ron1n.home.nuvio.StatoNuvio
 
 private enum class Pagina(val nome: String, @DrawableRes val icona: Int) {
   CASA("Casa", R.drawable.ic_casa),
@@ -55,6 +56,8 @@ fun SchermataCasa(
   rete: Rete,
   chiama: Chiama,
   immagine: suspend (String) -> ByteArray?,
+  nuvio: StatoNuvio?,
+  azioniNuvio: AzioniNuvio?,
   onCambiaAccesso: () -> Unit,
   onBlocca: () -> Unit,
 ) {
@@ -63,6 +66,7 @@ fun SchermataCasa(
   var stanza by remember { mutableStateOf<String?>(null) }
   // La luce aperta, per id: il pannello segue lo stato in tempo reale.
   var aperta by remember { mutableStateOf<String?>(null) }
+  var nuvioAperto by remember { mutableStateOf(false) }
   val apri = { d: Dispositivo -> aperta = d.id }
 
   Row(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(32.dp)) {
@@ -83,7 +87,7 @@ fun SchermataCasa(
         if (rete == Rete.PERSA) Pulsante("Cambia accesso", onCambiaAccesso)
       }
       when (pagina) {
-        Pagina.CASA -> PaginaCasa(casa, rete, comandi, immagine, apri)
+        Pagina.CASA -> PaginaCasa(casa, rete, comandi, immagine, apri, nuvio) { nuvioAperto = true }
         Pagina.STANZE -> PaginaStanze(casa, stanzaOra, comandi, { stanza = it }, apri)
         Pagina.AUTOMAZIONI -> PaginaAutomazioni(casa.automazioni, comandi)
       }
@@ -100,6 +104,7 @@ fun SchermataCasa(
       onChiudi = { aperta = null },
     )
   }
+  if (nuvioAperto && nuvio != null && azioniNuvio != null) PannelloNuvio(nuvio, azioniNuvio) { nuvioAperto = false }
 }
 
 @Composable

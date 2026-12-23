@@ -2,6 +2,9 @@
 
 ## 2026-12-23
 
+- Widget "Continua a guardare" di Nuvio: i titoli lasciati a metà, collegando
+  l'account con un codice dal telefono
+  ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
 - Menu laterale con Casa, Stanze e Automazioni, e una colonna di widget a destra:
   cosa suona o va in onda, la PlayStation con gioco e trofei, e il robot con avvia, pausa e ritorno alla base.
   Il meteo di Home Assistant in testata e sulla schermata bloccata

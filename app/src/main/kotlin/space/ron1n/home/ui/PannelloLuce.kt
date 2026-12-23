@@ -1,17 +1,14 @@
 package space.ron1n.home.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -72,60 +69,41 @@ fun PannelloLuce(
   onChiudi: () -> Unit,
 ) {
   val regola = luce.regola ?: return
-  val vista = LocalView.current
-  BackHandler(onBack = onChiudi)
 
-  Box(
-    Modifier.fillMaxSize().background(Colori.velo).pointerInput(Unit) {
-      detectTapGestures {
-        vista.vibra()
-        onChiudi()
+  Sopra(onChiudi) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+      Box(
+        Modifier.size(56.dp).clip(CircleShape).background(if (luce.acceso) Colori.luce else Colori.vetroForte),
+        Alignment.Center,
+      ) {
+        Image(
+          painterResource(R.drawable.ic_luce),
+          null,
+          Modifier.size(28.dp),
+          colorFilter = ColorFilter.tint(if (luce.acceso) Colori.suRosso else Colori.chiaro),
+        )
       }
-    },
-    Alignment.Center,
-  ) {
-    Column(
-      Modifier.width(600.dp)
-        // I tocchi tra un comando e l'altro non chiudono il pannello.
-        .pointerInput(Unit) { detectTapGestures {} }
-        .vetro(32.dp, Colori.sopra)
-        .padding(28.dp),
-      Arrangement.spacedBy(24.dp),
-    ) {
-      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Box(
-          Modifier.size(56.dp).clip(CircleShape).background(if (luce.acceso) Colori.luce else Colori.vetroForte),
-          Alignment.Center,
-        ) {
-          Image(
-            painterResource(R.drawable.ic_luce),
-            null,
-            Modifier.size(28.dp),
-            colorFilter = ColorFilter.tint(if (luce.acceso) Colori.suRosso else Colori.chiaro),
-          )
-        }
-        Column(Modifier.weight(1f)) {
-          BasicText(luce.nome, style = titolo(26.sp))
-          BasicText(stato, style = testo(17.sp, if (problema) Colori.rossoTesto else Colori.tenue))
-        }
-        Interruttore(luce.acceso, "Accendi o spegni ${luce.nome}", onInterruttore)
+      Column(Modifier.weight(1f)) {
+        BasicText(luce.nome, style = titolo(26.sp))
+        BasicText(stato, style = testo(17.sp, if (problema) Colori.rossoTesto else Colori.tenue))
       }
-
-      Luminosita(if (luce.acceso) luce.percento ?: 100 else 0) { onRegola(luminosita(it)) }
-
-      val tinte = regola.tinte()
-      if (tinte.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          BasicText("Colore", style = testo(17.sp, peso = FontWeight.SemiBold))
-          Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            val attuale = regola.tinta().takeIf { luce.acceso }
-            for (t in tinte) Campione(t.campione, t.nome, t == attuale) { onRegola(regola.dati(t)) }
-          }
-        }
-      }
-
-      Pulsante("Chiudi", onChiudi, Modifier.fillMaxWidth())
+      Interruttore(luce.acceso, "Accendi o spegni ${luce.nome}", onInterruttore)
     }
+
+    Luminosita(if (luce.acceso) luce.percento ?: 100 else 0) { onRegola(luminosita(it)) }
+
+    val tinte = regola.tinte()
+    if (tinte.isNotEmpty()) {
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BasicText("Colore", style = testo(17.sp, peso = FontWeight.SemiBold))
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+          val attuale = regola.tinta().takeIf { luce.acceso }
+          for (t in tinte) Campione(t.campione, t.nome, t == attuale) { onRegola(regola.dati(t)) }
+        }
+      }
+    }
+
+    Pulsante("Chiudi", onChiudi, Modifier.fillMaxWidth())
   }
 }
 

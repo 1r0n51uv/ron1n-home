@@ -28,6 +28,11 @@ La release viene firmata se c'è `keystore.properties` (non versionato) con
 `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Senza, l'APK esce
 non firmato e Android non lo installa.
 
+Per il widget "Continua a guardare" servono in `local.properties` (non
+versionato) `NUVIO_URL` e `NUVIO_CHIAVE`, l'indirizzo e la chiave pubblica del
+servizio di Nuvio. Senza, l'app funziona e il widget non compare. L'account si
+collega dal tablet con un codice; nomi e locandine vengono da Cinemeta.
+
 ## Prove con Home Assistant
 
 I test non usano mai quello di casa. Con un'istanza di prova che ha `demo:` nella

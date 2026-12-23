@@ -58,7 +58,7 @@ enum class Rete {
   REVOCATA,
 }
 
-private val http = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+internal val http = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
 
 private val JSON = "application/json".toMediaType()
 
