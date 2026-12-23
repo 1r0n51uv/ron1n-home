@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+- Widget ron1nOS: calorie del giorno, download e stato del server, letti da Home
+  Assistant ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
 - Widget "Continua a guardare" di Nuvio: i titoli lasciati a metà, collegando
   l'account con un codice dal telefono
   ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))

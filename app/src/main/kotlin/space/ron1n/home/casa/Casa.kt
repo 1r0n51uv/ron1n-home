@@ -113,6 +113,19 @@ data class Console(
     get() = stato !in ASSENTI
 }
 
+/** I numeri di ron1nOS, che Home Assistant legge per noi (INFRA-011 nel repo `ron1n`). */
+data class Ron1nos(
+  val calorie: Int?,
+  val obiettivo: Int?,
+  val download: Int?,
+  /** In byte al secondo. */
+  val velocita: Double?,
+  /** Uso del server in percento. */
+  val cpu: Int?,
+  val ram: Int?,
+  val disco: Int?,
+)
+
 data class Automazione(val id: String, val nome: String, val attiva: Boolean, val raggiungibile: Boolean)
 
 data class Meteo(val condizione: String, val gradi: Int?)
@@ -122,6 +135,7 @@ data class Casa(
   val dispositivi: List<Dispositivo> = emptyList(),
   val lettori: List<Lettore> = emptyList(),
   val console: Console? = null,
+  val ron1nos: Ron1nos? = null,
   val automazioni: List<Automazione> = emptyList(),
   val meteo: Meteo? = null,
 ) {
@@ -221,6 +235,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
     visibili.filterKeys { it.startsWith("media_player.") && it !in registro.console }.mapNotNull { (id, e) -> lettore(id, nome(id, e), e) }
       .sortedWith(compareBy({ !it.suona }, { it.nome })),
     console(visibili, registro),
+    ron1nos(entita),
     visibili
       .filterKeys { it.startsWith("automation.") }
       .map { (id, e) -> Automazione(id, nome(id, e), e.stato == "on", e.stato == "on" || e.stato == "off") }
@@ -250,6 +265,30 @@ private fun lettore(id: String, nome: String, e: Entita): Lettore? {
     e.attributi.numero("supported_features")?.toInt() ?: 0,
   )
 }
+
+/** Null quando non c'è nemmeno un numero: il widget non occupa spazio. */
+private fun ron1nos(entita: Map<String, Entita>): Ron1nos? {
+  fun numero(nome: String) = entita["sensor.ron1nos_$nome"]?.stato?.toDoubleOrNull()
+  fun intero(nome: String) = numero(nome)?.roundToInt()
+  return Ron1nos(
+      intero("calorie"),
+      intero("calorie_obiettivo"),
+      intero("download_attivi"),
+      numero("download_velocita"),
+      intero("server_cpu"),
+      intero("server_ram"),
+      intero("server_disco"),
+    )
+    .takeIf { it.calorie != null || it.download != null || it.cpu != null }
+}
+
+/** "Nessuno", "2 · 3,4 MB/s". */
+fun Ron1nos.scaricamenti(): String? =
+  when (download) {
+    null -> null
+    0 -> "Nessuno"
+    else -> listOfNotNull("$download", velocita?.let { "%.1f MB/s".format(Locale.ITALIAN, it / 1_000_000) }).joinToString(" · ")
+  }
 
 private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
   // Se ce n'è più di una, quella su cui si sta giocando.

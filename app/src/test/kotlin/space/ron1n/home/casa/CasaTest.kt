@@ -248,6 +248,21 @@ class CasaTest {
   }
 
   @Test
+  fun `i numeri di ron1nOS, e niente widget senza`() {
+    fun con(stati: String) = casa(applica(emptyMap(), oggetto("""{"a":{$stati}}""")), Registro()).ron1nos
+    val dati =
+      con(
+        """"sensor.ron1nos_calorie":{"s":"1240","a":{}},"sensor.ron1nos_calorie_obiettivo":{"s":"unknown","a":{}},
+        "sensor.ron1nos_download_attivi":{"s":"2","a":{}},"sensor.ron1nos_download_velocita":{"s":"3400000","a":{}}""",
+      )!!
+    assertEquals(1240, dati.calorie)
+    assertNull(dati.obiettivo)
+    assertEquals("2 · 3,4 MB/s", dati.scaricamenti())
+    assertEquals("Nessuno", dati.copy(download = 0).scaricamenti())
+    assertNull(con(""""sensor.ron1nos_calorie":{"s":"unavailable","a":{}}"""))
+  }
+
+  @Test
   fun `automazioni e meteo`() {
     val casa =
       casa(

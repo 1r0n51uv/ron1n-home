@@ -43,7 +43,9 @@ import space.ron1n.home.casa.Console
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Funzione
 import space.ron1n.home.casa.Lettore
+import space.ron1n.home.casa.Ron1nos
 import space.ron1n.home.casa.descrizione
+import space.ron1n.home.casa.scaricamenti
 
 private const val PASSO_VOLUME = 5
 
@@ -164,6 +166,32 @@ fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?) {
 }
 
 private val TROFEI = listOf("Platino", "Oro", "Argento", "Bronzo")
+
+/** Calorie del giorno, download e server da ron1nOS: solo da guardare. */
+@Composable
+fun WidgetRon1nos(dati: Ron1nos) {
+  Scheda {
+    BasicText("ron1nOS", style = testo(18.sp, peso = FontWeight.SemiBold))
+    if (dati.calorie != null) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Voce("Calorie", if (dati.obiettivo != null) "${dati.calorie} / ${dati.obiettivo}" else "${dati.calorie}")
+        if (dati.obiettivo != null && dati.obiettivo > 0) Avanzamento(dati.calorie * 100 / dati.obiettivo)
+      }
+    }
+    dati.scaricamenti()?.let { Voce("Download", it) }
+    for ((nome, percento) in listOf("CPU" to dati.cpu, "RAM" to dati.ram, "Disco" to dati.disco)) {
+      if (percento != null) Voce(nome, "$percento%")
+    }
+  }
+}
+
+@Composable
+private fun Voce(nome: String, valore: String) {
+  Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    BasicText(nome, style = testo(15.sp, Colori.tenue))
+    BasicText(valore, style = numeri(15.sp))
+  }
+}
 
 /** Una barra da 0 a 100. */
 @Composable

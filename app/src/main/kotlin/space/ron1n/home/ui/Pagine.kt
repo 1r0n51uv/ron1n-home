@@ -48,7 +48,7 @@ fun PaginaCasa(
 ) {
   val robot = casa.dispositivi.filter { it.tipo == Tipo.ROBOT }
   val altri = casa.dispositivi - robot.toSet()
-  val conWidget = robot.isNotEmpty() || casa.lettori.isNotEmpty() || casa.console != null || nuvio != null
+  val conWidget = robot.isNotEmpty() || casa.lettori.isNotEmpty() || casa.console != null || casa.ron1nos != null || nuvio != null
 
   Row(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp)) {
     val colonne = if (conWidget) 3 else 4
@@ -83,6 +83,7 @@ fun PaginaCasa(
         casa.console?.let { WidgetConsole(it, immagine) }
         for (r in robot) WidgetRobot(r, comandi)
         if (nuvio != null) WidgetNuvio(nuvio, immagine, onNuvio)
+        casa.ron1nos?.let { WidgetRon1nos(it) }
       }
     }
   }
