@@ -4,9 +4,11 @@ App Android per il tablet all'ingresso di casa: da lì si comandano scene,
 luci, prese e robot tramite Home Assistant. Fa parte di
 [ron1n](https://github.com/1r0n51uv/ron1n).
 
-Per ora è una prova per il tablet: schermata bloccata, PIN a 4 cifre, blocco
-dopo 2 minuti senza tocchi e una pagina con i dati del tablet. Non comanda
-ancora nessun dispositivo.
+Schermata bloccata, PIN a 4 cifre, blocco dopo 2 minuti senza tocchi. Dopo il
+PIN: scene, luci, prese e robot di Home Assistant, stanza per stanza, in tempo
+reale. Al primo avvio chiede indirizzo, nome e password di un utente di Home
+Assistant non amministratore; conserva solo un token, che si revoca dal profilo
+di quell'utente.
 
 - Kotlin e Jetpack Compose, da Android 8 in su.
 - Bozzetti dei temi: [`docs/bozzetti`](docs/bozzetti/README.md).
@@ -25,3 +27,12 @@ quella vera e non chiede il PIN: serve solo per le prove.
 La release viene firmata se c'è `keystore.properties` (non versionato) con
 `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Senza, l'APK esce
 non firmato e Android non lo installa.
+
+## Prove con Home Assistant
+
+I test non usano mai quello di casa. Con un'istanza di prova che ha `demo:` nella
+configurazione si provano anche accesso e comandi veri:
+
+```sh
+HA_PROVA="127.0.0.1:8123 nome password" ./gradlew testDebugUnitTest
+```

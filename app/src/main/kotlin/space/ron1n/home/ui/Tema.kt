@@ -22,6 +22,7 @@ object Colori {
   val suRosso = Color(0xFF0A0A0A)
   val vetro = Color.White.copy(alpha = 0.09f)
   val vetroForte = Color.White.copy(alpha = 0.14f)
+  val vetroAttivo = Color.White.copy(alpha = 0.24f)
   val bordo = Color.White.copy(alpha = 0.12f)
   val bagliore = Color(0xFF8A1414)
 }
