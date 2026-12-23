@@ -2,7 +2,6 @@ package space.ron1n.home.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -142,8 +140,8 @@ private fun Tasto(tasto: Char, onClick: () -> Unit) {
   val cancella = tasto == '<'
   Box(
     Modifier.size(112.dp)
-      .vetro(56.dp)
-      .clickable(role = Role.Button, onClickLabel = if (cancella) "Cancella" else null, onClick = onClick),
+      .toccabile(56.dp, descrizione = if (cancella) "Cancella" else null, onClick = onClick)
+      .vetro(56.dp),
     contentAlignment = Alignment.Center,
   ) {
     if (cancella) {

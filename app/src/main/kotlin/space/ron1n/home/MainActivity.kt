@@ -71,7 +71,7 @@ private fun Pannello(pin: ArchivioPin, ultimoTocco: Long) {
 
   Fondo {
     when (schermata) {
-      Schermata.BLOCCATO -> Bloccato(onSblocca = { schermata = Schermata.PIN })
+      Schermata.BLOCCATO -> Bloccato(onSblocca = { schermata = if (BuildConfig.CHIEDI_PIN) Schermata.PIN else Schermata.TABLET })
       Schermata.PIN -> SchermataPin(pin, onSbloccato = { schermata = Schermata.TABLET }, onIndietro = blocca)
       Schermata.TABLET -> Tablet(onBlocca = blocca)
     }

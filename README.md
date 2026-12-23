@@ -19,6 +19,9 @@ Servono JDK 21 e l'SDK Android (piattaforma 37.2).
 ./gradlew testDebugUnitTest lintRelease assembleRelease
 ```
 
+`./gradlew assembleDebug` crea "ron1n casa prova", che si installa accanto a
+quella vera e non chiede il PIN: serve solo per le prove.
+
 La release viene firmata se c'è `keystore.properties` (non versionato) con
 `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Senza, l'APK esce
 non firmato e Android non lo installa.

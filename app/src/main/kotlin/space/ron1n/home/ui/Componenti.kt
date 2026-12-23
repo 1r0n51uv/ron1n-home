@@ -3,7 +3,6 @@ package space.ron1n.home.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +20,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,8 +64,8 @@ fun Modifier.vetro(raggio: Dp = 28.dp, fondo: Color = Colori.vetro): Modifier {
 fun Pulsante(etichetta: String, onClick: () -> Unit, modifier: Modifier = Modifier, primario: Boolean = false) {
   Box(
     modifier
+      .toccabile(onClick = onClick)
       .vetro(28.dp, if (primario) Colori.rosso else Colori.vetroForte)
-      .clickable(role = Role.Button, onClick = onClick)
       .heightIn(min = 64.dp)
       .padding(horizontal = 32.dp),
     contentAlignment = Alignment.Center,

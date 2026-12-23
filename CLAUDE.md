@@ -1,0 +1,23 @@
+# CLAUDE.md
+
+App Android del pannello di casa, per il tablet all'ingresso. Parla con Home
+Assistant, che sta nel repo `ron1n`. Documentazione, commenti e testi
+dell'interfaccia in italiano.
+
+- Il repo è pubblico: mai indirizzi, dettagli di rete, password, token o
+  elenchi dei dispositivi di casa, nemmeno negli screenshot.
+- **Ogni tocco ha un feedback visivo e aptico, sempre** (HOME-013). Tutto ciò
+  che si tocca usa `Modifier.toccabile` (`ui/Tocco.kt`), mai `clickable`
+  direttamente. Vale anche per cursori, trascinamenti e pressioni lunghe.
+- **Le prove si fanno sul tablet vero**, mai su emulatori: Samsung SM-T595,
+  Android 10, 1280 × 800 dp in orizzontale. Si usa la versione di prova
+  (`./gradlew assembleDebug`), che sta accanto a quella vera e non chiede il
+  PIN. La release lo chiede sempre.
+- Temi e bozzetti in `docs/bozzetti`. Colori e caratteri solo dai token in
+  `ui/Tema.kt`; il rosso è un segnale, per l'azione principale e i problemi.
+- Testi brevi e calmi, niente punti esclamativi né emoji. Separatore `·`.
+- La sfocatura dal vivo vuole Android 12: qui non c'è.
+- Ogni PR porta i suoi test unitari e una riga in cima a `CHANGELOG.md`, con il
+  link alla PR, sotto la sezione del giorno (`## AAAA-MM-GG`).
+- Prima di consegnare: `./gradlew testDebugUnitTest lintRelease
+  assembleRelease` pulito.

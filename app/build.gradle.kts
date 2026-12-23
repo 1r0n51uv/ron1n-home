@@ -23,8 +23,8 @@ android {
     applicationId = "space.ron1n.home"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "0.1.0"
+    versionCode = 2
+    versionName = "0.1.1"
   }
 
   signingConfigs {
@@ -39,7 +39,16 @@ android {
   }
 
   buildTypes {
+    // Versione di prova: si installa accanto a quella vera e non chiede il
+    // PIN, così si può provare il pannello da remoto. La release lo chiede
+    // sempre.
+    debug {
+      applicationIdSuffix = ".prova"
+      versionNameSuffix = "-prova"
+      buildConfigField("boolean", "CHIEDI_PIN", "false")
+    }
     release {
+      buildConfigField("boolean", "CHIEDI_PIN", "true")
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -47,7 +56,10 @@ android {
     }
   }
 
-  buildFeatures { compose = true }
+  buildFeatures {
+    buildConfig = true
+    compose = true
+  }
 
   lint {
     warningsAsErrors = true
