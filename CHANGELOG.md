@@ -3,7 +3,7 @@
 ## 2026-12-23
 
 - Collegamento a Home Assistant: accesso con l'utente del pannello, scene, luci,
-  prese e robot in tempo reale, un tocco per accendere e spegnere (PRLINK)
+  prese e robot in tempo reale, un tocco per accendere e spegnere ([#2](https://github.com/1r0n51uv/ron1n-home/pull/2))
 - Prima versione dell'app per provare il tablet: schermata bloccata, PIN a 4
   cifre, blocco automatico e dati del tablet
   ([#1](https://github.com/1r0n51uv/ron1n-home/pull/1)). La versione di prova
