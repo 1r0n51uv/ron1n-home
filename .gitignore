@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+
+# Firma: mai nel repo, che è pubblico.
+*.jks
+*.keystore
+keystore.properties
