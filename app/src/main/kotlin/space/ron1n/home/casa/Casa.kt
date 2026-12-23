@@ -298,7 +298,8 @@ private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
   return Console(
     e.attributi["friendly_name"]?.testo() ?: "PlayStation",
     e.stato,
-    e.attributi["media_title"]?.testo()?.takeIf { e.stato == "playing" },
+    // Con il profilo "non in linea" la console risulta spenta, ma il gioco a volte arriva lo stesso.
+    e.attributi["media_title"]?.testo()?.takeIf { e.stato == "playing" } ?: sensore("now_playing"),
     e.attributi["entity_picture"]?.testo()?.takeIf { e.stato == "playing" },
     numero("trophy_level"),
     numero("trophy_level_progress"),
