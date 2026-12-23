@@ -1,6 +1,5 @@
 package space.ron1n.home.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -147,7 +146,7 @@ private fun Campione(colore: Color, nome: String, scelto: Boolean, onClick: () -
 }
 
 @Composable
-private fun Interruttore(acceso: Boolean, descrizione: String, onClick: () -> Unit) {
+fun Interruttore(acceso: Boolean, descrizione: String, onClick: () -> Unit) {
   Box(
     Modifier.toccabile(28.dp, descrizione, onClick = onClick)
       .size(88.dp, 56.dp)
@@ -155,7 +154,7 @@ private fun Interruttore(acceso: Boolean, descrizione: String, onClick: () -> Un
       .padding(6.dp)
       .semantics {
         contentDescription = descrizione
-        stateDescription = if (acceso) "accesa" else "spenta"
+        stateDescription = if (acceso) "attivo" else "spento"
       },
     if (acceso) Alignment.CenterEnd else Alignment.CenterStart,
   ) {
@@ -217,7 +216,7 @@ private fun Luminosita(attuale: Int, onScelta: (Int) -> Unit) {
               while (true) {
                 val tocco = awaitPointerEvent().changes.firstOrNull { it.id == primo.id } ?: break
                 val nuovo = percento(tocco.position.x)
-                if (nuovo / 10 != ora / 10) vista.vibra(HapticFeedbackConstants.CLOCK_TICK)
+                if (nuovo / 10 != ora / 10) vista.vibra()
                 ora = nuovo
                 dito = ora
                 tocco.consume()

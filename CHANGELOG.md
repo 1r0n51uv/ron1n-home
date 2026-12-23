@@ -2,6 +2,10 @@
 
 ## 2026-12-23
 
+- Menu laterale con Casa, Stanze e Automazioni, e una colonna di widget a destra:
+  cosa suona o va in onda, la PlayStation con gioco e trofei, e il robot con avvia, pausa e ritorno alla base.
+  Il meteo di Home Assistant in testata e sulla schermata bloccata
+  ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
 - Luminosità e colore delle luci: si aprono dal pulsante sul riquadro o tenendolo
   premuto ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
 - Collegamento a Home Assistant: accesso con l'utente del pannello, scene, luci,

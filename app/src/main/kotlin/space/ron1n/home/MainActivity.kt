@@ -27,7 +27,7 @@ import space.ron1n.home.casa.Accesso
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.HomeAssistant
 import space.ron1n.home.casa.Rete
-import space.ron1n.home.casa.comando
+import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.entra
 import space.ron1n.home.casa.riassunto
 import space.ron1n.home.ui.AccessoCasa
@@ -112,6 +112,7 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
               Rete.IN_CORSO -> "Mi collego"
               else -> "Collegamento perso"
             },
+          meteo = casa.meteo?.descrizione(),
           onSblocca = { schermata = if (BuildConfig.CHIEDI_PIN) Schermata.PIN else Schermata.CASA },
         )
       Schermata.PIN -> SchermataPin(pin, onSbloccato = { schermata = Schermata.CASA }, onIndietro = blocca)
@@ -126,12 +127,8 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
           SchermataCasa(
             casa,
             rete,
-            onScena = { ha.chiama("scene", "turn_on", it.id) },
-            onDispositivo = {
-              val (dominio, servizio) = it.comando()
-              ha.chiama(dominio, servizio, it.id)
-            },
-            onRegola = { luce, dati -> ha.chiama("light", "turn_on", luce.id, dati) },
+            chiama = ha::chiama,
+            immagine = ha::immagine,
             onCambiaAccesso = { cambiaAccesso(null) },
             onBlocca = blocca,
           )

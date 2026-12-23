@@ -159,6 +159,18 @@ class HomeAssistant(private val accesso: Accesso) {
     }
   }
 
+  /** I byte di un'immagine di Home Assistant (il percorso porta già la sua chiave) o di un altro sito. */
+  suspend fun immagine(percorso: String): ByteArray? =
+    withContext(Dispatchers.IO) {
+      val url = if (percorso.startsWith("/")) accesso.indirizzo + percorso else percorso
+      runCatching {
+          http.newCall(Request.Builder().url(url).build()).execute().use {
+            if (it.isSuccessful) it.body.bytes() else null
+          }
+        }
+        .getOrNull()
+    }
+
   /** Chiama un servizio, con i suoi [dati] se servono; se non riesce lancia [ErroreCasa] con il motivo. */
   suspend fun chiama(dominio: String, servizio: String, id: String, dati: JsonObject? = null) {
     val s = sessione ?: throw ErroreCasa("Home Assistant non è collegato")

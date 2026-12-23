@@ -1,5 +1,10 @@
 package space.ron1n.home.casa
 
+import java.time.OffsetDateTime
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
@@ -63,13 +68,79 @@ enum class Tinta(val nome: String, val kelvin: Int?, val rgb: List<Int>) {
 
 data class Scena(val id: String, val nome: String)
 
-data class Casa(val scene: List<Scena> = emptyList(), val dispositivi: List<Dispositivo> = emptyList())
+/** Una fonte che suona o trasmette: Spotify, la TV (HOME-015). */
+data class Lettore(
+  val id: String,
+  val nome: String,
+  val stato: String,
+  val titolo: String?,
+  val sotto: String?,
+  /** Indirizzo dell'immagine, relativo a Home Assistant o completo. */
+  val copertina: String?,
+  val volume: Int?,
+  private val funzioni: Int,
+) {
+  val suona
+    get() = stato == "playing" || stato == "buffering"
+
+  fun sa(funzione: Funzione) = funzioni and funzione.bit != 0
+}
+
+/** I bit di `supported_features` dei lettori. */
+enum class Funzione(val bit: Int) {
+  PAUSA(1),
+  VOLUME(4),
+  INDIETRO(16),
+  AVANTI(32),
+  RIPRENDI(16384),
+}
+
+/** La PlayStation, dall'integrazione PlayStation Network: si guarda, non si comanda. */
+data class Console(
+  val nome: String,
+  val stato: String,
+  val gioco: String?,
+  val copertina: String?,
+  val livello: Int?,
+  /** Verso il livello successivo, in percento. */
+  val progresso: Int?,
+  /** Platino, oro, argento e bronzo. */
+  val trofei: List<Int>,
+  /** Ultimo accesso, come lo scrive Home Assistant. */
+  val ultimaVolta: String?,
+) {
+  val raggiungibile
+    get() = stato !in ASSENTI
+}
+
+data class Automazione(val id: String, val nome: String, val attiva: Boolean, val raggiungibile: Boolean)
+
+data class Meteo(val condizione: String, val gradi: Int?)
+
+data class Casa(
+  val scene: List<Scena> = emptyList(),
+  val dispositivi: List<Dispositivo> = emptyList(),
+  val lettori: List<Lettore> = emptyList(),
+  val console: Console? = null,
+  val automazioni: List<Automazione> = emptyList(),
+  val meteo: Meteo? = null,
+) {
+  val stanze
+    get() = dispositivi.mapNotNull { it.stanza }.distinct()
+}
 
 /** Un'entità come la manda `subscribe_entities`. */
 data class Entita(val stato: String, val attributi: Map<String, JsonElement>)
 
 /** Stanza di ogni entità e quelle da non mostrare, dai registri di Home Assistant. */
-data class Registro(val stanze: Map<String, String> = emptyMap(), val nascoste: Set<String> = emptySet())
+data class Registro(
+  val stanze: Map<String, String> = emptyMap(),
+  val nascoste: Set<String> = emptySet(),
+  /** I lettori che sono PlayStation. */
+  val console: Set<String> = emptySet(),
+  /** I sensori dell'account PlayStation, per nome interno (`trophy_level`…). */
+  val account: Map<String, String> = emptyMap(),
+)
 
 /**
  * Applica un evento di `subscribe_entities`: `a` entità nuove, `c` cambiate
@@ -98,9 +169,13 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   val aree = dispositivi.associate { it.jsonObject.testo("id") to it.jsonObject.testo("area_id") }
   val stanze = mutableMapOf<String, String>()
   val nascoste = mutableSetOf<String>()
+  val playstation = mutableMapOf<String?, MutableMap<String, String>>()
   for (voce in (entita["entities"] as? JsonArray).orEmpty()) {
     val e = voce.jsonObject
     val id = e.testo("ei") ?: continue
+    if (e.testo("pl") == "playstation_network") {
+      e.testo("tk")?.let { playstation.getOrPut(e.testo("di")) { mutableMapOf() }[it] = id }
+    }
     // "ec": impostazioni e diagnostica, per esempio il LED di una presa.
     // Gli interruttori del robot avviano la base (lavaggio, svuotamento): non
     // sono prese, e un tocco per sbaglio li farebbe partire.
@@ -108,7 +183,10 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
     if ("ec" in e || "hb" in e || baseRobot) nascoste += id
     nomi[e.testo("ai") ?: aree[e.testo("di")]]?.let { stanze[id] = it }
   }
-  return Registro(stanze, nascoste)
+  // Anche gli amici aggiunti hanno livello e trofei: solo l'account ha l'abbonamento.
+  val account = playstation.values.firstOrNull { "ps_plus_status" in it }.orEmpty()
+  val console = playstation.values.flatMap { it.values }.filter { it.startsWith("media_player.") }.toSet()
+  return Registro(stanze, nascoste, console, account)
 }
 
 private val INTEGRAZIONI_ROBOT = setOf("roborock")
@@ -140,7 +218,72 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
   return Casa(
     scene.sortedWith(compareBy({ s -> PRIME.indexOf(s.nome.lowercase()).let { if (it < 0) PRIME.size else it } }, { it.nome })),
     dispositivi.sortedWith(compareBy(nullsLast<String>()) { d: Dispositivo -> d.stanza }.thenBy { it.tipo }.thenBy { it.nome }),
+    visibili.filterKeys { it.startsWith("media_player.") && it !in registro.console }.mapNotNull { (id, e) -> lettore(id, nome(id, e), e) }
+      .sortedWith(compareBy({ !it.suona }, { it.nome })),
+    console(visibili, registro),
+    visibili
+      .filterKeys { it.startsWith("automation.") }
+      .map { (id, e) -> Automazione(id, nome(id, e), e.stato == "on", e.stato == "on" || e.stato == "off") }
+      .sortedBy { it.nome },
+    visibili.entries.firstOrNull { it.key.startsWith("weather.") && it.value.stato !in ASSENTI }?.value?.let {
+      Meteo(it.stato, it.attributi.numero("temperature")?.roundToInt())
+    },
   )
+}
+
+private val ASSENTI = setOf("unavailable", "unknown")
+
+/** Null se non c'è niente da mostrare: spento, assente o fermo senza un titolo. */
+private fun lettore(id: String, nome: String, e: Entita): Lettore? {
+  if (e.stato in ASSENTI || e.stato == "off" || e.stato == "standby") return null
+  fun attributo(chiave: String) = e.attributi[chiave]?.testo()?.ifBlank { null }
+  val app = attributo("app_name")
+  val titolo = attributo("media_title") ?: app ?: return null
+  return Lettore(
+    id,
+    nome,
+    e.stato,
+    titolo,
+    (attributo("media_artist") ?: attributo("media_series_title") ?: app)?.takeIf { it != titolo },
+    attributo("entity_picture"),
+    e.attributi.numero("volume_level")?.let { (it * 100).roundToInt() },
+    e.attributi.numero("supported_features")?.toInt() ?: 0,
+  )
+}
+
+private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
+  // Se ce n'è più di una, quella su cui si sta giocando.
+  val e = registro.console.mapNotNull { entita[it] }.maxByOrNull { it.stato == "playing" } ?: return null
+  fun sensore(nome: String) = entita[registro.account[nome]]?.stato?.takeIf { it !in ASSENTI }
+  fun numero(nome: String) = sensore(nome)?.toDoubleOrNull()?.roundToInt()
+  return Console(
+    e.attributi["friendly_name"]?.testo() ?: "PlayStation",
+    e.stato,
+    e.attributi["media_title"]?.testo()?.takeIf { e.stato == "playing" },
+    e.attributi["entity_picture"]?.testo()?.takeIf { e.stato == "playing" },
+    numero("trophy_level"),
+    numero("trophy_level_progress"),
+    listOf("platinum", "gold", "silver", "bronze").mapNotNull { numero("earned_trophies_$it") },
+    sensore("last_online"),
+  )
+}
+
+/** "In gioco", "Accesa", "Spenta · ieri 22:10". */
+fun Console.descrizione(adesso: ZonedDateTime): String =
+  when {
+    !raggiungibile -> "Non raggiungibile"
+    gioco != null -> "In gioco"
+    stato != "off" -> "Accesa"
+    else -> listOfNotNull("Spenta", ultimaVolta?.let { quando(it, adesso) }).joinToString(" · ")
+  }
+
+private fun quando(istante: String, adesso: ZonedDateTime): String? {
+  val allora = runCatching { OffsetDateTime.parse(istante).atZoneSameInstant(adesso.zone) }.getOrNull() ?: return null
+  return when (ChronoUnit.DAYS.between(allora.toLocalDate(), adesso.toLocalDate())) {
+    0L -> "oggi ${allora.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+    1L -> "ieri ${allora.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+    else -> allora.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ITALIAN))
+  }
 }
 
 private val MODI_COLORE = setOf("hs", "xy", "rgb", "rgbw", "rgbww")
@@ -166,9 +309,14 @@ fun Regola.tinta(): Tinta? =
   if (kelvin != null) {
     Tinta.entries.firstOrNull { it.kelvin != null && abs(it.kelvin - kelvin) <= SCARTO_KELVIN }
   } else {
-    // Le luci arrotondano il colore: basta che ci somigli.
-    rgb?.let { ora -> tinte().firstOrNull { t -> t.rgb.zip(ora).all { (a, b) -> abs(a - b) <= SCARTO_RGB } } }
+    // Le luci arrotondano il colore e lo riportano al massimo della
+    // luminosità: basta che ci somigli.
+    rgb?.let { ora ->
+      tinte().firstOrNull { t -> t.rgb.pieno().zip(ora.pieno()).all { (a, b) -> abs(a - b) <= SCARTO_RGB } }
+    }
   }
+
+private fun List<Int>.pieno() = max().coerceAtLeast(1).let { m -> map { it * 255 / m } }
 
 private const val SCARTO_KELVIN = 150
 private const val SCARTO_RGB = 25
@@ -223,6 +371,30 @@ private val STATI_ROBOT =
     "idle" to "Fermo",
     "error" to "Ha un problema",
   )
+
+/** Cosa è acceso in una stanza: "2 luci e 1 presa accese". */
+fun Casa.riassunto(stanza: String) = Casa(dispositivi = dispositivi.filter { it.stanza == stanza }).riassunto()
+
+private val CONDIZIONI =
+  mapOf(
+    "clear-night" to "Sereno",
+    "cloudy" to "Nuvoloso",
+    "exceptional" to "Allerta",
+    "fog" to "Nebbia",
+    "hail" to "Grandine",
+    "lightning" to "Temporale",
+    "lightning-rainy" to "Temporale",
+    "partlycloudy" to "Poco nuvoloso",
+    "pouring" to "Pioggia forte",
+    "rainy" to "Pioggia",
+    "snowy" to "Neve",
+    "snowy-rainy" to "Nevischio",
+    "sunny" to "Sereno",
+    "windy" to "Vento",
+    "windy-variant" to "Vento",
+  )
+
+fun Meteo.descrizione() = listOfNotNull(CONDIZIONI[condizione], gradi?.let { "$it°" }).joinToString(" · ")
 
 /** Servizio da chiamare quando si tocca il dispositivo. */
 fun Dispositivo.comando(): Pair<String, String> =

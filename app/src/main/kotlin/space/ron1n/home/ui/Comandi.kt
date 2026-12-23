@@ -1,0 +1,105 @@
+package space.ron1n.home.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
+import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.Dispositivo
+import space.ron1n.home.casa.ErroreCasa
+import space.ron1n.home.casa.attesa
+import space.ron1n.home.casa.comando
+import space.ron1n.home.casa.haRisposto
+
+private const val AVVISO_MS = 5000L
+
+// La TV viene interrogata ogni 10 secondi circa, e per accendersi ci mette.
+private const val ATTESA_MS = 25_000L
+
+/** Chiama un servizio di Home Assistant: dominio, servizio, entità e dati. */
+typealias Chiama = suspend (String, String, String, JsonObject?) -> Unit
+
+/** I comandi mandati e non ancora confermati, uguali per tutte le pagine. */
+@Stable
+class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
+  // I dispositivi toccati, com'erano al tocco, finché Home Assistant non
+  // conferma il nuovo stato; il resto finché il comando non è arrivato.
+  private val attese = mutableStateMapOf<String, Dispositivo>()
+  private val inCorso = mutableStateListOf<String>()
+  var avviso by mutableStateOf<String?>(null)
+    private set
+
+  fun attesa(d: Dispositivo): String? = attese[d.id]?.attesa()
+
+  fun inCorso(id: String) = id in attese || id in inCorso
+
+  fun aggiorna(casa: Casa) {
+    for (d in casa.dispositivi) attese[d.id]?.let { if (d.haRisposto(it)) attese -= d.id }
+  }
+
+  suspend fun scadenzaAvviso() {
+    if (avviso == null) return
+    delay(AVVISO_MS)
+    avviso = null
+  }
+
+  fun tocca(d: Dispositivo) {
+    val (dominio, servizio) = d.comando()
+    comanda(d, dominio, servizio)
+  }
+
+  /** Un comando che cambia lo stato del dispositivo: aspetta la conferma. */
+  fun comanda(d: Dispositivo, dominio: String, servizio: String) {
+    if (!d.raggiungibile) avviso = "${d.nome}: non raggiungibile"
+    if (!d.raggiungibile || d.id in attese) return
+    attese[d.id] = d
+    ambito.launch {
+      try {
+        chiama(dominio, servizio, d.id, null)
+        withTimeoutOrNull(ATTESA_MS) { snapshotFlow { d.id in attese }.first { !it } }
+          ?: run { avviso = "${d.nome}: non ha ancora risposto" }
+      } catch (e: ErroreCasa) {
+        avviso = "${d.nome}: ${e.message}"
+      } finally {
+        attese -= d.id
+      }
+    }
+  }
+
+  /** Un comando che finisce quando Home Assistant lo ha eseguito. */
+  fun manda(nome: String, id: String, dominio: String, servizio: String, dati: JsonObject? = null) {
+    if (id in inCorso) return
+    inCorso += id
+    ambito.launch {
+      try {
+        chiama(dominio, servizio, id, dati)
+      } catch (e: ErroreCasa) {
+        avviso = "$nome: ${e.message}"
+      } finally {
+        inCorso -= id
+      }
+    }
+  }
+}
+
+@Composable
+fun rememberComandi(casa: Casa, chiama: Chiama): Comandi {
+  val ambito = rememberCoroutineScope()
+  val comandi = remember(chiama) { Comandi(ambito, chiama) }
+  LaunchedEffect(casa) { comandi.aggiorna(casa) }
+  LaunchedEffect(comandi.avviso) { comandi.scadenzaAvviso() }
+  return comandi
+}
