@@ -1,6 +1,5 @@
 package space.ron1n.home.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -129,7 +128,7 @@ private fun Campo(etichetta: String, stato: TextFieldState, tipo: KeyboardType =
 
   val modifier =
     Modifier.fillMaxWidth().semantics { contentDescription = etichetta }.onFocusChanged {
-      if (it.isFocused && !attivo) vista.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+      if (it.isFocused && !attivo) vista.vibra()
       attivo = it.isFocused
     }
   val opzioni = KeyboardOptions(autoCorrectEnabled = false, keyboardType = tipo, imeAction = ImeAction.Next)

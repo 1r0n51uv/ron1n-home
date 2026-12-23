@@ -1,6 +1,7 @@
 package space.ron1n.home.ui
 
 import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -25,6 +26,16 @@ private const val SCHIARITA = 0.22f
 private const val RILASCIO_MS = 250
 
 /**
+ * Vibra anche se nelle impostazioni del tablet la vibrazione al tocco è
+ * spenta: il pannello risponde sempre (HOME-013). Da Android 13 il sistema
+ * ignora questa richiesta e vale la sua impostazione.
+ */
+@Suppress("DEPRECATION")
+fun View.vibra() {
+  performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
+}
+
+/**
  * L'unico modo per rendere toccabile qualcosa (HOME-013): appena il dito
  * scende il tablet vibra e la superficie si stringe e si schiarisce, poi
  * torna com'era. [raggio] è quello del [vetro] che segue.
@@ -40,7 +51,7 @@ fun Modifier.toccabile(raggio: Dp = 28.dp, descrizione: String? = null, onClick:
     interazioni.interactions.collect {
       when (it) {
         is PressInteraction.Press -> {
-          vista.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+          vista.vibra()
           launch { forza.snapTo(1f) }
         }
         is PressInteraction.Release,
