@@ -159,14 +159,15 @@ class HomeAssistant(private val accesso: Accesso) {
     }
   }
 
-  /** Chiama un servizio; se non riesce lancia [ErroreCasa] con il motivo. */
-  suspend fun chiama(dominio: String, servizio: String, id: String) {
+  /** Chiama un servizio, con i suoi [dati] se servono; se non riesce lancia [ErroreCasa] con il motivo. */
+  suspend fun chiama(dominio: String, servizio: String, id: String, dati: JsonObject? = null) {
     val s = sessione ?: throw ErroreCasa("Home Assistant non è collegato")
     try {
       withTimeout(10.seconds) {
         s.chiedi("call_service") {
           put("domain", dominio)
           put("service", servizio)
+          if (dati != null) put("service_data", dati)
           putJsonObject("target") { put("entity_id", id) }
         }
       }

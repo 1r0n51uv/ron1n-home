@@ -1,13 +1,18 @@
 package space.ron1n.home.casa
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 enum class Tipo {
   LUCE,
@@ -25,6 +30,8 @@ data class Dispositivo(
   val stato: String,
   /** Luminosità di una luce o carica del robot, in percento. */
   val percento: Int? = null,
+  /** Cosa si può regolare, solo per le luci. */
+  val regola: Regola? = null,
 ) {
   /** Un dispositivo che non risponde non è "spento" (HOME-006). */
   val raggiungibile
@@ -38,6 +45,20 @@ data class Dispositivo(
         Tipo.TV -> raggiungibile && stato != "off" && stato != "standby"
         else -> stato == "on"
       }
+}
+
+/** Le regolazioni di una luce e i valori di adesso. */
+data class Regola(val bianchi: Boolean, val colori: Boolean, val kelvin: Int? = null, val rgb: List<Int>? = null)
+
+/** I colori proposti dal pannello: tre bianchi e quattro tinte. */
+enum class Tinta(val nome: String, val kelvin: Int?, val rgb: List<Int>) {
+  CALDO("Bianco caldo", 2700, listOf(255, 169, 87)),
+  NEUTRO("Bianco neutro", 4000, listOf(255, 209, 163)),
+  FREDDO("Bianco freddo", 6500, listOf(255, 249, 253)),
+  AZZURRO("Azzurro", null, listOf(60, 140, 255)),
+  VIOLA("Viola", null, listOf(140, 80, 255)),
+  ROSA("Rosa", null, listOf(255, 70, 150)),
+  VERDE("Verde", null, listOf(40, 220, 120)),
 }
 
 data class Scena(val id: String, val nome: String)
@@ -114,13 +135,54 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
           Tipo.PRESA,
           Tipo.TV -> null
         }
-      Dispositivo(id, nome(id, e), registro.stanze[id], tipo, e.stato, percento)
+      Dispositivo(id, nome(id, e), registro.stanze[id], tipo, e.stato, percento, if (tipo == Tipo.LUCE) regola(e) else null)
     }
   return Casa(
     scene.sortedWith(compareBy({ s -> PRIME.indexOf(s.nome.lowercase()).let { if (it < 0) PRIME.size else it } }, { it.nome })),
     dispositivi.sortedWith(compareBy(nullsLast<String>()) { d: Dispositivo -> d.stanza }.thenBy { it.tipo }.thenBy { it.nome }),
   )
 }
+
+private val MODI_COLORE = setOf("hs", "xy", "rgb", "rgbw", "rgbww")
+
+/** Null se la luce si può solo accendere e spegnere. */
+private fun regola(e: Entita): Regola? {
+  val modi = (e.attributi["supported_color_modes"] as? JsonArray).orEmpty().mapNotNull { it.testo() }.toSet()
+  if ((modi - "onoff").isEmpty()) return null
+  return Regola(
+    bianchi = "color_temp" in modi,
+    colori = modi.any { it in MODI_COLORE },
+    // Fuori dai bianchi alcune luci lasciano scritto l'ultimo valore.
+    kelvin = e.attributi.numero("color_temp_kelvin")?.roundToInt()?.takeIf { e.attributi["color_mode"]?.testo() == "color_temp" },
+    rgb = (e.attributi["rgb_color"] as? JsonArray)?.mapNotNull { it.testo()?.toDoubleOrNull()?.roundToInt() }?.takeIf { it.size == 3 },
+  )
+}
+
+/** Le tinte che questa luce sa fare: i bianchi si ottengono anche dal colore. */
+fun Regola.tinte(): List<Tinta> = Tinta.entries.filter { colori || (bianchi && it.kelvin != null) }
+
+/** La tinta di adesso, se è una di quelle proposte. */
+fun Regola.tinta(): Tinta? =
+  if (kelvin != null) {
+    Tinta.entries.firstOrNull { it.kelvin != null && abs(it.kelvin - kelvin) <= SCARTO_KELVIN }
+  } else {
+    // Le luci arrotondano il colore: basta che ci somigli.
+    rgb?.let { ora -> tinte().firstOrNull { t -> t.rgb.zip(ora).all { (a, b) -> abs(a - b) <= SCARTO_RGB } } }
+  }
+
+private const val SCARTO_KELVIN = 150
+private const val SCARTO_RGB = 25
+
+/** I dati per `light.turn_on` con questa tinta. */
+fun Regola.dati(tinta: Tinta): JsonObject = buildJsonObject {
+  if (bianchi && tinta.kelvin != null) {
+    put("color_temp_kelvin", tinta.kelvin)
+  } else {
+    putJsonArray("rgb_color") { tinta.rgb.forEach { add(it) } }
+  }
+}
+
+fun luminosita(percento: Int): JsonObject = buildJsonObject { put("brightness_pct", percento.coerceIn(1, 100)) }
 
 /** Una riga: "2 luci e 1 presa accese", "Tutto spento". */
 fun Casa.riassunto(): String {

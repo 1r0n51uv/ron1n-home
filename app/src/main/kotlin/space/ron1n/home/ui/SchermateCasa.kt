@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 import space.ron1n.home.R
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Dispositivo
@@ -203,6 +204,7 @@ fun SchermataCasa(
   rete: Rete,
   onScena: suspend (Scena) -> Unit,
   onDispositivo: suspend (Dispositivo) -> Unit,
+  onRegola: suspend (Dispositivo, JsonObject) -> Unit,
   onCambiaAccesso: () -> Unit,
   onBlocca: () -> Unit,
 ) {
@@ -237,6 +239,17 @@ fun SchermataCasa(
       }
     }
   }
+  fun regola(d: Dispositivo, dati: JsonObject) {
+    ambito.launch {
+      try {
+        onRegola(d, dati)
+      } catch (e: ErroreCasa) {
+        avviso = "${d.nome}: ${e.message}"
+      }
+    }
+  }
+  // La luce aperta, per id: il pannello segue lo stato in tempo reale.
+  var aperta by remember { mutableStateOf<String?>(null) }
   fun tocca(scena: Scena) {
     if (scena.id in sceneInCorso) return
     sceneInCorso += scena.id
@@ -293,6 +306,7 @@ fun SchermataCasa(
                 else -> Aspetto.SPENTO
               },
             inCorso = d.id in attese,
+            onRegola = { aperta = d.id }.takeIf { d.regola != null && d.raggiungibile },
             onClick = { tocca(d) },
           )
         }
@@ -304,6 +318,16 @@ fun SchermataCasa(
         )
       }
     }
+  }
+  casa.dispositivi.firstOrNull { it.id == aperta && it.raggiungibile }?.let { luce ->
+    PannelloLuce(
+      luce,
+      stato = avviso ?: attese[luce.id]?.attesa() ?: luce.copy(stanza = null).descrizione(),
+      problema = avviso != null,
+      onInterruttore = { tocca(luce) },
+      onRegola = { regola(luce, it) },
+      onChiudi = { aperta = null },
+    )
   }
 }
 
@@ -331,12 +355,13 @@ private fun Riquadro(
   modifier: Modifier = Modifier,
   aspetto: Aspetto? = null,
   inCorso: Boolean = false,
+  onRegola: (() -> Unit)? = null,
   onClick: () -> Unit,
 ) {
   val a = aspetto ?: Aspetto.SPENTO
   Row(
     modifier
-      .toccabile(onClick = onClick)
+      .toccabile(onLungo = onRegola, onClick = onClick)
       .vetro(28.dp, a.fondo)
       .semantics { aspetto?.let { stateDescription = it.stato } }
       .heightIn(min = 92.dp)
@@ -362,6 +387,14 @@ private fun Riquadro(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
+    }
+    if (onRegola != null) {
+      Box(
+        Modifier.toccabile(24.dp, "Regola $nome", onClick = onRegola).size(48.dp).semantics { contentDescription = "Regola $nome" },
+        Alignment.Center,
+      ) {
+        Image(painterResource(R.drawable.ic_regola), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(a.testo))
+      }
     }
   }
 }

@@ -155,6 +155,32 @@ class CasaTest {
   }
 
   @Test
+  fun `una luce dice cosa si può regolare`() {
+    fun luce(attributi: String) =
+      casa(applica(emptyMap(), oggetto("""{"a":{"light.x":{"s":"on","a":$attributi}}}""")), Registro()).dispositivi.first()
+
+    assertNull(luce("""{"supported_color_modes":["onoff"]}""").regola)
+    assertEquals(emptyList<Tinta>(), luce("""{"supported_color_modes":["brightness"]}""").regola!!.tinte())
+    val bianca = luce("""{"supported_color_modes":["color_temp"],"color_mode":"color_temp","color_temp_kelvin":2702}""")
+    assertEquals(listOf(Tinta.CALDO, Tinta.NEUTRO, Tinta.FREDDO), bianca.regola!!.tinte())
+    assertEquals(Tinta.CALDO, bianca.regola.tinta())
+
+    val striscia =
+      luce("""{"supported_color_modes":["color_temp","xy"],"color_mode":"xy","color_temp_kelvin":2700,"rgb_color":[62,138,255]}""")
+    assertEquals(Tinta.entries, striscia.regola!!.tinte())
+    assertEquals(Tinta.AZZURRO, striscia.regola.tinta())
+  }
+
+  @Test
+  fun `il colore si manda come la luce lo capisce`() {
+    val tutto = Regola(bianchi = true, colori = true)
+    assertEquals(oggetto("""{"color_temp_kelvin":2700}"""), tutto.dati(Tinta.CALDO))
+    assertEquals(oggetto("""{"rgb_color":[60,140,255]}"""), tutto.dati(Tinta.AZZURRO))
+    assertEquals(oggetto("""{"rgb_color":[255,169,87]}"""), Regola(bianchi = false, colori = true).dati(Tinta.CALDO))
+    assertEquals(oggetto("""{"brightness_pct":1}"""), luminosita(0))
+  }
+
+  @Test
   fun `indirizzo scritto a mano`() {
     assertEquals("http://casa.local:8123", normalizza(" casa.local/ "))
     assertEquals("http://192.0.2.1:8124", normalizza("192.0.2.1:8124"))

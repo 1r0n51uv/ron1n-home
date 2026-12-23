@@ -4,7 +4,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,16 +37,22 @@ private const val RILASCIO_MS = 250
  * ignora questa richiesta e vale la sua impostazione.
  */
 @Suppress("DEPRECATION")
-fun View.vibra() {
-  performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
+fun View.vibra(tipo: Int = HapticFeedbackConstants.VIRTUAL_KEY) {
+  performHapticFeedback(tipo, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
 }
 
 /**
  * L'unico modo per rendere toccabile qualcosa (HOME-013): appena il dito
  * scende il tablet vibra e la superficie si stringe e si schiarisce, poi
- * torna com'era. [raggio] è quello del [vetro] che segue.
+ * torna com'era. [raggio] è quello del [vetro] che segue. Con [onLungo] una
+ * seconda vibrazione, più forte, dice che la pressione lunga è arrivata.
  */
-fun Modifier.toccabile(raggio: Dp = 28.dp, descrizione: String? = null, onClick: () -> Unit): Modifier = composed {
+fun Modifier.toccabile(
+  raggio: Dp = 28.dp,
+  descrizione: String? = null,
+  onLungo: (() -> Unit)? = null,
+  onClick: () -> Unit,
+): Modifier = composed {
   val interazioni = remember { MutableInteractionSource() }
   val forza = remember { Animatable(0f) }
   val vista = LocalView.current
@@ -76,7 +82,21 @@ fun Modifier.toccabile(raggio: Dp = 28.dp, descrizione: String? = null, onClick:
       drawContent()
       drawRect(Color.White, alpha = SCHIARITA * forza.value)
     }
-    .clickable(interazioni, indication = null, role = Role.Button, onClickLabel = descrizione, onClick = onClick)
+    .combinedClickable(
+      interazioni,
+      indication = null,
+      role = Role.Button,
+      onClickLabel = descrizione,
+      onLongClick =
+        onLungo?.let {
+          {
+            vista.vibra(HapticFeedbackConstants.LONG_PRESS)
+            it()
+          }
+        },
+      hapticFeedbackEnabled = false,
+      onClick = onClick,
+    )
 }
 
 /**

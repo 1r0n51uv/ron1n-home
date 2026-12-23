@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+- Luminosità e colore delle luci: si aprono dal pulsante sul riquadro o tenendolo
+  premuto ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
 - Collegamento a Home Assistant: accesso con l'utente del pannello, scene, luci,
   prese, TV e robot in tempo reale, un tocco per accendere e spegnere,
   con un'animazione finché il nuovo stato non è confermato.

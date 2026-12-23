@@ -131,6 +131,7 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
               val (dominio, servizio) = it.comando()
               ha.chiama(dominio, servizio, it.id)
             },
+            onRegola = { luce, dati -> ha.chiama("light", "turn_on", luce.id, dati) },
             onCambiaAccesso = { cambiaAccesso(null) },
             onBlocca = blocca,
           )
