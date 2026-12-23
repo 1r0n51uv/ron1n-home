@@ -1,0 +1,24 @@
+# ron1n casa
+
+App Android per il tablet all'ingresso di casa: da lì si comandano scene,
+luci, prese e robot tramite Home Assistant. Fa parte di
+[ron1n](https://github.com/1r0n51uv/ron1n).
+
+Per ora è una prova per il tablet: schermata bloccata, PIN a 4 cifre, blocco
+dopo 2 minuti senza tocchi e una pagina con i dati del tablet. Non comanda
+ancora nessun dispositivo.
+
+- Kotlin e Jetpack Compose, da Android 8 in su.
+- Bozzetti dei temi: [`docs/bozzetti`](docs/bozzetti/README.md).
+
+## Compilare
+
+Servono JDK 21 e l'SDK Android (piattaforma 37.2).
+
+```sh
+./gradlew testDebugUnitTest lintRelease assembleRelease
+```
+
+La release viene firmata se c'è `keystore.properties` (non versionato) con
+`storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Senza, l'APK esce
+non firmato e Android non lo installa.
