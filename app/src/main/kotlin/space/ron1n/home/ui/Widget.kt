@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.ZonedDateTime
@@ -213,12 +214,13 @@ fun Copertina(
   percorso: String?,
   immagine: suspend (String) -> ByteArray?,
   @DrawableRes senza: Int = R.drawable.ic_riprendi,
+  larga: Dp = 72.dp,
 ) {
   val disegno by
     produceState(percorso?.let { copertine[it] }, percorso) {
       value = percorso?.let { copertine[it] ?: carica(it, immagine) }
     }
-  Box(Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)).background(Colori.vetroForte), Alignment.Center) {
+  Box(Modifier.size(larga, 72.dp).clip(RoundedCornerShape(if (larga < 72.dp) 10.dp else 16.dp)).background(Colori.vetroForte), Alignment.Center) {
     val ora = disegno
     if (ora != null) {
       Image(ora, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)

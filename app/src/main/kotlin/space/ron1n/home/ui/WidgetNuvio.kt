@@ -45,7 +45,8 @@ fun WidgetNuvio(stato: StatoNuvio, immagine: suspend (String) -> ByteArray?, onA
 @Composable
 private fun RigaTitolo(titolo: Titolo, immagine: suspend (String) -> ByteArray?) {
   Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-    Copertina(titolo.locandina, immagine)
+    // Una locandina è 2:3: tagliata a quadrato perde il titolo.
+    Copertina(titolo.locandina, immagine, larga = 48.dp)
     Column(Modifier.weight(1f)) {
       BasicText(titolo.nome, style = testo(16.sp, peso = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
       BasicText(titolo.dettaglio, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
