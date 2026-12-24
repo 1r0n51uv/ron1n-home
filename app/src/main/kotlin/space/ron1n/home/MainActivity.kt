@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
@@ -191,7 +193,7 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
         Box(
           Modifier.fillMaxSize().toccabile(0.dp, "Sblocca") {
             schermata = if (BuildConfig.CHIEDI_PIN) Schermata.PIN else Schermata.CASA
-          },
+          }.semantics { contentDescription = "Casa bloccata" },
         )
       Schermata.PIN -> SchermataPin(pin, onSbloccato = { schermata = Schermata.CASA }, onIndietro = blocca)
       Schermata.CASA -> {}
