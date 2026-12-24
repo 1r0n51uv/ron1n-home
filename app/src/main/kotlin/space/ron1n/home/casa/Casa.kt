@@ -1,9 +1,5 @@
 package space.ron1n.home.casa
 
-import java.time.OffsetDateTime
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -45,6 +41,10 @@ data class Dispositivo(
   /** Un dispositivo che non risponde non è "spento" (HOME-006). */
   val raggiungibile
     get() = stato != "unavailable" && stato != "unknown"
+
+  /** Una TV spenta da tanto si stacca dalla rete: non è un guasto, ma da qui non si accende. */
+  val dorme
+    get() = tipo == Tipo.TV && !raggiungibile
 
   val acceso
     get() =
@@ -110,8 +110,6 @@ data class Console(
   val progresso: Int?,
   /** Platino, oro, argento e bronzo. */
   val trofei: List<Int>,
-  /** Ultimo accesso, come lo scrive Home Assistant. */
-  val ultimaVolta: String?,
 ) {
   val raggiungibile
     get() = stato !in ASSENTI
@@ -331,26 +329,25 @@ private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
     numero("trophy_level"),
     numero("trophy_level_progress"),
     listOf("platinum", "gold", "silver", "bronze").mapNotNull { numero("earned_trophies_$it") },
-    sensore("last_online"),
   )
 }
 
-/** "In gioco", "Accesa", "Spenta · ieri 22:10". */
-fun Console.descrizione(adesso: ZonedDateTime): String =
+/** Riposo e spenta non si distinguono, e l'ultimo accesso non è affidabile con il profilo offline. */
+fun Console.descrizione(): String =
   when {
-    !raggiungibile -> "Non raggiungibile"
+    !raggiungibile -> "Stato non disponibile"
     gioco != null -> "In gioco"
     stato != "off" -> "Accesa"
-    else -> listOfNotNull("Spenta", ultimaVolta?.let { quando(it, adesso) }).joinToString(" · ")
+    else -> "Spenta o a riposo"
   }
 
-private fun quando(istante: String, adesso: ZonedDateTime): String? {
-  val allora = runCatching { OffsetDateTime.parse(istante).atZoneSameInstant(adesso.zone) }.getOrNull() ?: return null
-  return when (ChronoUnit.DAYS.between(allora.toLocalDate(), adesso.toLocalDate())) {
-    0L -> "oggi ${allora.format(DateTimeFormatter.ofPattern("HH:mm"))}"
-    1L -> "ieri ${allora.format(DateTimeFormatter.ofPattern("HH:mm"))}"
-    else -> allora.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ITALIAN))
-  }
+/**
+ * PlayStation Network spesso non risponde per decine di minuti: intanto restano
+ * i valori di [prima], tranne un gioco, che potrebbe essere finito.
+ */
+fun Casa.ricordando(prima: Casa): Casa {
+  val nota = prima.console?.takeIf { it.gioco == null } ?: return this
+  return if (console?.raggiungibile == false) copy(console = nota) else this
 }
 
 private val MODI_COLORE = setOf("hs", "xy", "rgb", "rgbw", "rgbww")
@@ -419,6 +416,7 @@ fun Casa.riassunto(): String {
 fun Dispositivo.descrizione(): String {
   val testo =
     when {
+      dorme -> "Spenta"
       !raggiungibile -> "Non raggiungibile"
       tipo == Tipo.ROBOT -> STATI_ROBOT[stato] ?: stato
       !acceso -> "Spenta"

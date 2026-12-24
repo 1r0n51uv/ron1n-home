@@ -281,7 +281,7 @@ class HomeAssistant(private val accesso: Accesso) {
             for ((id, evento) in eventi) {
               if (id == stream) stati.value = applica(stati.value, evento)
               else registro.value = leggiRegistro()
-              _casa.value = casa(stati.value, registro.value)
+              _casa.value = casa(stati.value, registro.value).ricordando(_casa.value)
               _rete.value = Rete.COLLEGATO
               collegato()
             }

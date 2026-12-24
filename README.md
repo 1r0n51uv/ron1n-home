@@ -4,8 +4,8 @@ App Android per il tablet all'ingresso di casa: da lì si comandano scene,
 luci, prese e robot tramite Home Assistant. Fa parte di
 [ron1n](https://github.com/1r0n51uv/ron1n).
 
-Schermata bloccata, PIN a 4 cifre, blocco dopo 2 minuti senza tocchi. Dopo il
-PIN: scene, luci, prese e robot di Home Assistant, stanza per stanza, in tempo
+La casa si vede sempre. Dopo 2 minuti senza tocchi il primo tocco chiede il PIN a
+4 cifre, e poi si comanda: scene, luci, prese e robot di Home Assistant, stanza per stanza, in tempo
 reale. Al primo avvio chiede indirizzo, nome e password di un utente di Home
 Assistant non amministratore; conserva solo un token, che si revoca dal profilo
 di quell'utente.

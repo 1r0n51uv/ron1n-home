@@ -1,6 +1,5 @@
 package space.ron1n.home.casa
 
-import java.time.ZonedDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -236,21 +235,20 @@ class CasaTest {
           "sensor.ultima":{"s":"2026-12-22T21:10:00+00:00","a":{}}}}""",
         ),
       )
-    val adesso = ZonedDateTime.parse("2026-12-23T18:00:00+01:00[Europe/Rome]")
     val casa = casa(entita, registro)
     assertEquals(emptyList<Lettore>(), casa.lettori)
     assertEquals("Gioco", casa.console!!.gioco)
     assertEquals(120, casa.console.livello)
-    assertEquals("In gioco", casa.console.descrizione(adesso))
+    assertEquals("In gioco", casa.console.descrizione())
 
     val spenta = casa(applica(entita, oggetto("""{"c":{"media_player.ps5":{"+":{"s":"off"}}}}""")), registro).console!!
     assertNull(spenta.gioco)
-    assertEquals("Spenta · ieri 22:10", spenta.descrizione(adesso))
+    assertEquals("Spenta o a riposo", spenta.descrizione())
     val nascosta = applica(entita, oggetto("""{"a":{"sensor.gioco":{"s":"Altro gioco","a":{}},"image.gioco":{"s":"x","a":{"entity_picture":"/copertina"}}},"c":{"media_player.ps5":{"+":{"s":"off"}}}}"""))
     assertEquals("Altro gioco", casa(nascosta, registro).console!!.gioco)
     assertEquals("/copertina", casa(nascosta, registro).console!!.copertina)
-    assertEquals("In gioco", casa(nascosta, registro).console!!.descrizione(adesso))
-    assertEquals("Non raggiungibile", spenta.copy(stato = "unavailable").descrizione(adesso))
+    assertEquals("In gioco", casa(nascosta, registro).console!!.descrizione())
+    assertEquals("Stato non disponibile", spenta.copy(stato = "unavailable").descrizione())
   }
 
   @Test
@@ -263,6 +261,24 @@ class CasaTest {
       )
     val casa = casa(applica(emptyMap(), oggetto("""{"a":{"switch.a":{"s":"on","a":{}},"switch.b":{"s":"on","a":{}}}}""")), registro)
     assertEquals(listOf("switch.a"), casa.dispositivi.filter { it.conferma }.map { it.id })
+  }
+
+  @Test
+  fun `quando PlayStation Network non risponde restano i valori di prima, non il gioco`() {
+    val spenta = Casa(console = Console("PS5", "off", null, null, 10, 25, emptyList()))
+    val muta = Casa(console = Console("PS5", "unavailable", null, null, null, null, emptyList()))
+    assertEquals(spenta, muta.ricordando(spenta))
+    assertEquals(muta, muta.ricordando(Casa(console = spenta.console!!.copy(stato = "playing", gioco = "Gioco"))))
+    assertEquals(spenta, spenta.ricordando(muta))
+  }
+
+  @Test
+  fun `una TV staccata dalla rete è spenta, una presa no`() {
+    val tv = Dispositivo("media_player.tv", "TV", null, Tipo.TV, "unavailable")
+    assertTrue(tv.dorme)
+    assertEquals("Spenta", tv.descrizione())
+    val presa = Dispositivo("switch.a", "Presa", null, Tipo.PRESA, "unavailable")
+    assertEquals("Non raggiungibile", presa.descrizione())
   }
 
   @Test

@@ -75,7 +75,7 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
 
   /** Un comando che cambia lo stato del dispositivo: aspetta la conferma. */
   fun comanda(d: Dispositivo, dominio: String, servizio: String) {
-    if (!d.raggiungibile) avviso = "${d.nome}: non raggiungibile"
+    if (!d.raggiungibile) avviso = if (d.dorme) "${d.nome}: spenta da tanto, accendila dal telecomando" else "${d.nome}: non raggiungibile"
     if (!d.raggiungibile || d.id in attese) return
     attese[d.id] = d
     ambito.launch {

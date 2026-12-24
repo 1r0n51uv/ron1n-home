@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -17,6 +19,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -28,24 +34,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import space.ron1n.home.casa.Accesso
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.ErroreCasa
 import space.ron1n.home.casa.HomeAssistant
 import space.ron1n.home.casa.Rete
-import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.entra
-import space.ron1n.home.casa.riassunto
 import space.ron1n.home.nuvio.AccessoNuvio
 import space.ron1n.home.nuvio.Nuvio
 import space.ron1n.home.nuvio.ServizioNuvio
 import space.ron1n.home.ui.AccessoCasa
 import space.ron1n.home.ui.AzioniNuvio
-import space.ron1n.home.ui.Bloccato
+import space.ron1n.home.ui.Chiama
 import space.ron1n.home.ui.Fondo
 import space.ron1n.home.ui.InserisciPin
 import space.ron1n.home.ui.SchermataCasa
 import space.ron1n.home.ui.Sfocata
+import space.ron1n.home.ui.toccabile
 
 private enum class Schermata {
-  BLOCCATO,
+  /** La casa si guarda ma non si comanda. */
+  BLOCCATA,
   PIN,
   CASA,
 }
@@ -98,8 +105,8 @@ private const val OGNI_QUANTO_NUVIO_MS = 5 * 60_000L
 @Composable
 private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
   val pin = remember { ArchivioPin(preferenze) }
-  var schermata by remember { mutableStateOf(Schermata.BLOCCATO) }
-  val blocca = { schermata = Schermata.BLOCCATO }
+  var schermata by remember { mutableStateOf(Schermata.BLOCCATA) }
+  val blocca = { schermata = Schermata.BLOCCATA }
 
   var accesso by remember { mutableStateOf(preferenze.accesso) }
   fun cambiaAccesso(nuovo: Accesso?) {
@@ -141,22 +148,37 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
   }
 
   LaunchedEffect(schermata, ultimoTocco) {
-    if (schermata == Schermata.BLOCCATO) return@LaunchedEffect
+    if (schermata == Schermata.BLOCCATA) return@LaunchedEffect
     delay(mancaAlBlocco(ultimoTocco, SystemClock.elapsedRealtime()))
     blocca()
   }
   BackHandler { blocca() }
 
+  // Anche se un comando partisse per altre vie, per esempio da una tastiera, senza PIN non arriva.
+  val chiama: Chiama =
+    remember(ha) {
+      { dominio, servizio, id, dati ->
+        if (schermata != Schermata.CASA) throw ErroreCasa("prima sblocca il pannello")
+        ha?.chiama(dominio, servizio, id, dati)
+      }
+    }
   val home: @Composable () -> Unit = {
-    if (ha != null && rete != null) {
+    if (ha == null || rete == null) {
+      AccessoCasa(
+        preferenze.getString("indirizzo", null).orEmpty(),
+        onEntra = { indirizzo, nome, password -> cambiaAccesso(entra(indirizzo, nome, password)) },
+        onBlocca = blocca,
+      )
+    } else {
       SchermataCasa(
         casa,
         rete,
-        chiama = ha::chiama,
+        chiama = chiama,
         immagine = ha::immagine,
         storico = ha::storico,
         nuvio = statoNuvio,
         azioniNuvio = azioniNuvio,
+        bloccata = schermata != Schermata.CASA,
         onCambiaAccesso = { cambiaAccesso(null) },
         onBlocca = blocca,
       )
@@ -164,32 +186,17 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
   }
 
   Fondo {
-    // Da bloccato la casa si intravede, sfocata, senza leggerla né toccarla.
-    if (schermata != Schermata.CASA && ha != null) Sfocata { Fondo { home() } }
+    // La casa si vede sempre; da bloccata il primo tocco non comanda, chiede il PIN.
+    Sfocata(attiva = schermata == Schermata.PIN, legge = schermata == Schermata.CASA) { Fondo { home() } }
     when (schermata) {
-      Schermata.BLOCCATO ->
-        Bloccato(
-          stato =
-            when (rete) {
-              null -> "Casa da collegare"
-              Rete.COLLEGATO -> casa.riassunto()
-              Rete.IN_CORSO -> "Mi collego"
-              else -> "Collegamento perso"
-            },
-          meteo = casa.meteo?.descrizione(),
-          onSblocca = { schermata = if (BuildConfig.CHIEDI_PIN) Schermata.PIN else Schermata.CASA },
+      Schermata.BLOCCATA ->
+        Box(
+          Modifier.fillMaxSize().toccabile(0.dp, "Sblocca") {
+            schermata = if (BuildConfig.CHIEDI_PIN) Schermata.PIN else Schermata.CASA
+          }.semantics { contentDescription = "Casa bloccata" },
         )
       Schermata.PIN -> SchermataPin(pin, onSbloccato = { schermata = Schermata.CASA }, onIndietro = blocca)
-      Schermata.CASA ->
-        if (ha == null || rete == null) {
-          AccessoCasa(
-            preferenze.getString("indirizzo", null).orEmpty(),
-            onEntra = { indirizzo, nome, password -> cambiaAccesso(entra(indirizzo, nome, password)) },
-            onBlocca = blocca,
-          )
-        } else {
-          home()
-        }
+      Schermata.CASA -> {}
     }
   }
 }

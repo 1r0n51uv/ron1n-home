@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -131,8 +130,6 @@ fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String)
 /** Gioco, stato e trofei della PlayStation: solo da guardare, quindi non si tocca. */
 @Composable
 fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?) {
-  // Si rilegge l'ora quando cambia il minuto, per "oggi" e "ieri".
-  val stato = oraAdesso().let { console.descrizione(ZonedDateTime.now()) }
   Scheda {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
       Copertina(console.copertina, immagine, R.drawable.ic_console)
@@ -146,7 +143,7 @@ fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?) {
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
-        BasicText(stato, style = testo(15.sp, if (console.raggiungibile) Colori.tenue else Colori.rossoTesto))
+        BasicText(console.descrizione(), style = testo(15.sp, Colori.tenue))
       }
     }
     if (console.livello != null) {

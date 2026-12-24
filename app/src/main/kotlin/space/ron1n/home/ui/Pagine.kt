@@ -168,7 +168,7 @@ private fun RiquadroDispositivo(
     modifier,
     aspetto =
       when {
-        !d.raggiungibile -> Aspetto.PROBLEMA
+        !d.raggiungibile && !d.dorme -> Aspetto.PROBLEMA
         d.acceso -> Aspetto.ACCESO
         else -> Aspetto.SPENTO
       },
