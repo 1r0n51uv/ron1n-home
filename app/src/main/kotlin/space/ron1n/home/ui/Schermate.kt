@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -31,12 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.delay
 import space.ron1n.home.CIFRE_PIN
 
 private val ORA = DateTimeFormatter.ofPattern("HH:mm")
-private val DATA = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
 
 @Composable
 private fun adesso(): LocalDateTime {
@@ -50,24 +47,6 @@ private fun adesso(): LocalDateTime {
 }
 
 @Composable fun oraAdesso(): String = adesso().format(ORA)
-
-private fun LocalDateTime.data() = format(DATA).replaceFirstChar { it.titlecase(Locale.ITALIAN) }
-
-@Composable
-fun Bloccato(stato: String, meteo: String?, onSblocca: () -> Unit) {
-  val ora = adesso()
-  Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp)) {
-    Sigillo(64.dp)
-    Spacer(Modifier.weight(1f))
-    BasicText(ora.format(ORA), style = numeri(148.sp))
-    BasicText(listOfNotNull(ora.data(), meteo).joinToString(" · "), style = testo(28.sp, Colori.tenue))
-    Spacer(Modifier.weight(1f))
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-      BasicText(stato, style = testo(18.sp, Colori.tenue))
-      Pulsante("Sblocca", onSblocca, primario = true)
-    }
-  }
-}
 
 /**
  * Tastierino del PIN. [onPin] riceve le cifre e risponde con il messaggio di

@@ -32,17 +32,19 @@ private const val RAGGIO = 4
 private const val OGNI_MS = 1_000L
 
 /**
- * Il [contenuto] sfocato, aggiornato ogni secondo, che non si tocca e non si
- * legge. Android 10 non sa sfocare dal vivo: si disegna rimpicciolito, si
- * sfoca quella copia e la si ingrandisce. L'originale non arriva mai a schermo.
+ * Il [contenuto], sfocato quando è [attiva]: si aggiorna ogni secondo, non si
+ * tocca e non si legge. Android 10 non sa sfocare dal vivo: si disegna
+ * rimpicciolito, si sfoca quella copia e la si ingrandisce. Senza [legge]
+ * nemmeno TalkBack arriva ai comandi.
  */
 @Composable
-fun Sfocata(contenuto: @Composable () -> Unit) {
+fun Sfocata(attiva: Boolean, legge: Boolean, contenuto: @Composable () -> Unit) {
   val livello = rememberGraphicsLayer()
   var copia by remember { mutableStateOf<ImageBitmap?>(null) }
 
-  LaunchedEffect(livello) {
-    while (true) {
+  LaunchedEffect(livello, attiva) {
+    copia = null
+    while (attiva) {
       withFrameNanos {}
       if (livello.size != IntSize.Zero) {
         val piccola = livello.toImageBitmap().asAndroidBitmap()
@@ -52,9 +54,8 @@ fun Sfocata(contenuto: @Composable () -> Unit) {
     }
   }
 
-  Box(
-    Modifier.fillMaxSize()
-      .drawWithContent {
+  val sfocatura =
+    Modifier.drawWithContent {
         val misura = IntSize(size.width.toInt(), size.height.toInt())
         livello.record(size = misura / RIDUZIONE) {
           scale(1f / RIDUZIONE, pivot = Offset.Zero) { this@drawWithContent.drawContent() }
@@ -68,7 +69,11 @@ fun Sfocata(contenuto: @Composable () -> Unit) {
           while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
         }
       }
-      .clearAndSetSemantics {},
+
+  Box(
+    Modifier.fillMaxSize()
+      .then(if (attiva) sfocatura else Modifier)
+      .then(if (legge) Modifier else Modifier.clearAndSetSemantics {}),
   ) {
     contenuto()
   }

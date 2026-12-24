@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-24
+
+- Niente più schermata di blocco: la casa si vede sempre e, dopo 2 minuti senza
+  tocchi, il primo tocco apre il PIN. Una TV spenta da tanto risulta spenta e non
+  in errore, la PlayStation "Spenta o a riposo"
+  anche quando il suo servizio non risponde
+  ([#4](https://github.com/1r0n51uv/ron1n-home/pull/4))
+
 ## 2026-12-23
 
 - Conferma prima di spegnere i dispositivi con l'etichetta "conferma" in Home Assistant

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,7 @@ fun SchermataCasa(
   storico: suspend (List<Consumo>) -> Map<String, Storico>,
   nuvio: StatoNuvio?,
   azioniNuvio: AzioniNuvio?,
+  bloccata: Boolean,
   onCambiaAccesso: () -> Unit,
   onBlocca: () -> Unit,
 ) {
@@ -72,10 +74,18 @@ fun SchermataCasa(
   // La luce aperta, per id: il pannello segue lo stato in tempo reale.
   var aperta by remember { mutableStateOf<String?>(null) }
   var nuvioAperto by remember { mutableStateOf(false) }
+  // Bloccandosi torna alla prima pagina, senza pannelli aperti.
+  LaunchedEffect(bloccata) {
+    if (!bloccata) return@LaunchedEffect
+    pagina = Pagina.CASA
+    aperta = null
+    nuvioAperto = false
+    comandi.daConfermare = null
+  }
   val apri = { d: Dispositivo -> aperta = d.id }
 
   Row(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(32.dp)) {
-    Menu(Pagina.entries.filter { it != Pagina.CONSUMI || casa.consumi.isNotEmpty() }, pagina, { pagina = it }, onBlocca)
+    Menu(Pagina.entries.filter { it != Pagina.CONSUMI || casa.consumi.isNotEmpty() }, pagina, { pagina = it }, bloccata, onBlocca)
     Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(20.dp)) {
       val stanzaOra = stanza?.takeIf { it in casa.stanze } ?: casa.stanze.firstOrNull()
       Testata(
@@ -129,7 +139,7 @@ fun SchermataCasa(
 }
 
 @Composable
-private fun Menu(pagine: List<Pagina>, scelta: Pagina, onPagina: (Pagina) -> Unit, onBlocca: () -> Unit) {
+private fun Menu(pagine: List<Pagina>, scelta: Pagina, onPagina: (Pagina) -> Unit, bloccata: Boolean, onBlocca: () -> Unit) {
   Column(
     Modifier.width(96.dp).fillMaxHeight().vetro(32.dp).padding(8.dp),
     Arrangement.spacedBy(8.dp),
@@ -138,7 +148,7 @@ private fun Menu(pagine: List<Pagina>, scelta: Pagina, onPagina: (Pagina) -> Uni
     Sigillo(56.dp, Modifier.padding(vertical = 6.dp))
     for (p in pagine) VoceMenu(p.icona, p.nome, p == scelta) { onPagina(p) }
     Spacer(Modifier.weight(1f))
-    VoceMenu(R.drawable.ic_blocca, "Blocca", false, Colori.vetroForte, onBlocca)
+    VoceMenu(R.drawable.ic_blocca, if (bloccata) "Sblocca" else "Blocca", false, Colori.vetroForte, onBlocca)
   }
 }
 

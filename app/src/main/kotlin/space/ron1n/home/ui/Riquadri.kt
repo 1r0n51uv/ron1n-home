@@ -166,7 +166,7 @@ fun Tondo(
 
 fun icona(d: Dispositivo) =
   when {
-    !d.raggiungibile -> R.drawable.ic_problema
+    !d.raggiungibile && !d.dorme -> R.drawable.ic_problema
     d.tipo == Tipo.LUCE -> R.drawable.ic_luce
     d.tipo == Tipo.PRESA -> R.drawable.ic_presa
     d.tipo == Tipo.TV -> R.drawable.ic_tv
