@@ -1,6 +1,9 @@
 package space.ron1n.home.casa
 
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -29,6 +32,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -58,7 +62,7 @@ enum class Rete {
   REVOCATA,
 }
 
-private val http = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+internal val http = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
 
 private val JSON = "application/json".toMediaType()
 
@@ -159,15 +163,65 @@ class HomeAssistant(private val accesso: Accesso) {
     }
   }
 
-  /** Chiama un servizio; se non riesce lancia [ErroreCasa] con il motivo. */
-  suspend fun chiama(dominio: String, servizio: String, id: String) {
+  /** I byte di un'immagine di Home Assistant (il percorso porta già la sua chiave) o di un altro sito. */
+  suspend fun immagine(percorso: String): ByteArray? =
+    withContext(Dispatchers.IO) {
+      val url = if (percorso.startsWith("/")) accesso.indirizzo + percorso else percorso
+      runCatching {
+          http.newCall(Request.Builder().url(url).build()).execute().use {
+            if (it.isSuccessful) it.body.bytes() else null
+          }
+        }
+        .getOrNull()
+    }
+
+  /** Chiama un servizio, con i suoi [dati] se servono; se non riesce lancia [ErroreCasa] con il motivo. */
+  suspend fun chiama(dominio: String, servizio: String, id: String, dati: JsonObject? = null) {
     val s = sessione ?: throw ErroreCasa("Home Assistant non è collegato")
     try {
       withTimeout(10.seconds) {
         s.chiedi("call_service") {
           put("domain", dominio)
           put("service", servizio)
+          if (dati != null) put("service_data", dati)
           putJsonObject("target") { put("entity_id", id) }
+        }
+      }
+    } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+      throw ErroreCasa("Nessuna risposta")
+    } catch (_: IOException) {
+      throw ErroreCasa("Collegamento perso")
+    }
+  }
+
+  /** Potenza delle ultime 24 ore ed energia degli ultimi giorni, dalle statistiche di Home Assistant. */
+  suspend fun storico(prese: List<Consumo>): Map<String, Storico> {
+    val s = sessione ?: throw ErroreCasa("Home Assistant non è collegato")
+    val zona = ZoneId.systemDefault()
+    val oggi = LocalDate.now(zona)
+    suspend fun statistiche(sensori: List<String>, periodo: String, campo: String, da: Instant, unita: Pair<String, String>) =
+      if (sensori.isEmpty()) emptyMap()
+      else
+        punti(
+          s.chiedi("recorder/statistics_during_period") {
+              put("start_time", da.toString())
+              putJsonArray("statistic_ids") { sensori.forEach { add(it) } }
+              put("period", periodo)
+              putJsonArray("types") { add(campo) }
+              putJsonObject("units") { put(unita.first, unita.second) }
+            }["result"]!!.jsonObject,
+          campo,
+        )
+    try {
+      return withTimeout(15.seconds) {
+        val settimana = oggi.minusDays(GIORNI - 1L).atStartOfDay(zona).toInstant()
+        val watt = statistiche(prese.map { it.potenza }, "5minute", "mean", Instant.now().minusSeconds(24 * 3600), "power" to "W")
+        val energia = statistiche(prese.mapNotNull { it.energia }, "day", "change", settimana, "energy" to "kWh")
+        // Senza contatore l'energia si ricava dalla potenza media di ogni ora.
+        val orarie = statistiche(prese.filter { it.energia == null }.map { it.potenza }, "hour", "mean", settimana, "power" to "W")
+        prese.associate { p ->
+          val giorni = p.energia?.let { energia[it] } ?: orarie[p.potenza].orEmpty().map { it.copy(valore = it.valore / 1000) }
+          p.potenza to Storico(watt[p.potenza].orEmpty(), giorni(giorni, oggi, zona))
         }
       }
     } catch (_: kotlinx.coroutines.TimeoutCancellationException) {

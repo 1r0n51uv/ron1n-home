@@ -1,0 +1,69 @@
+package space.ron1n.home.nuvio
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TitoliTest {
+  private fun json(testo: String) = Json.parseToJsonElement(testo)
+
+  @Test
+  fun `restano i titoli a metà, dal più recente e uno per serie`() {
+    val visioni =
+      inCorso(
+        json(
+          """[
+          {"content_id":"tt1","content_type":"movie","position":600000,"duration":6000000,"last_watched":10},
+          {"content_id":"tt2","content_type":"series","season":1,"episode":1,"position":5,"duration":100,"last_watched":20},
+          {"content_id":"tt2","content_type":"series","season":1,"episode":2,"position":1500000,"duration":3000000,"last_watched":30},
+          {"content_id":"tt3","content_type":"movie","position":95,"duration":100,"last_watched":40},
+          {"content_id":"tt4","content_type":"movie","position":0,"duration":100,"last_watched":50},
+          {"content_id":"tt5","content_type":"movie","position":10,"duration":0,"last_watched":60},
+          {"content_id":"","position":10,"duration":100,"last_watched":70}]""",
+        ),
+      )
+    assertEquals(listOf("tt2", "tt1"), visioni.map { it.id })
+    assertEquals(2, visioni.first().episodio)
+  }
+
+  @Test
+  fun `una serie con l'ultima puntata finita non torna alla precedente`() {
+    val visioni =
+      inCorso(
+        json(
+          """[{"content_id":"tt2","season":1,"episode":2,"position":98,"duration":100,"last_watched":30},
+          {"content_id":"tt2","season":1,"episode":1,"position":50,"duration":100,"last_watched":20}]""",
+        ),
+      )
+    assertEquals(emptyList<Visione>(), visioni)
+  }
+
+  @Test
+  fun `il titolo dice puntata e quanto manca`() {
+    val scheda = scheda(json("""{"meta":{"name":"Serie di prova","poster":"https://esempio.it/a.jpg"}}"""))
+    val serie = titolo(Visione("tt2", "series", 1, 2, 1_500_000, 3_000_000), scheda)
+    assertEquals(Titolo("tt2", "Serie di prova", "S1 E2 · mancano 25 min", "https://esempio.it/a.jpg", 50), serie)
+    assertEquals("mancano 1 h 30 min", titolo(Visione("tt1", "movie", null, null, 600_000, 6_000_000), null).dettaglio)
+    assertNull(scheda(json("""{"meta":{}}""")))
+    assertNull(scheda(json("""{"meta":{"name":"A","poster":"http://esempio.it/a.jpg"}}"""))!!.locandina)
+  }
+
+  @Test
+  fun `codice, esito, sessione e profili`() {
+    assertEquals(
+      Codice("lungo", "AB-12", 5),
+      codice(json("""[{"device_code":"lungo","user_code":"AB-12","poll_interval_seconds":5}]""")),
+    )
+    assertEquals(Codice("ABC", "ABC", 3), codice(json("""[{"code":"ABC"}]""")))
+    assertNull(codice(json("[]")))
+    assertEquals("approved", esitoCodice(json("""[{"status":"Approved"}]""")))
+    assertEquals("pending", esitoCodice(json("null")))
+    assertEquals(Sessione("a", "b", 3600), sessione(json("""{"access_token":"a","refresh_token":"b"}""")))
+    assertNull(sessione(json("""{"access_token":"a"}""")))
+    assertEquals(
+      listOf(Profilo(1, "Casa"), Profilo(2, "Profilo 2")),
+      profili(json("""[{"profile_index":2,"name":""},{"profile_index":1,"name":"Casa"}]""")),
+    )
+  }
+}

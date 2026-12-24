@@ -1,13 +1,23 @@
 package space.ron1n.home.casa
 
+import java.time.OffsetDateTime
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 enum class Tipo {
   LUCE,
@@ -25,6 +35,12 @@ data class Dispositivo(
   val stato: String,
   /** Luminosità di una luce o carica del robot, in percento. */
   val percento: Int? = null,
+  /** Cosa si può regolare, solo per le luci. */
+  val regola: Regola? = null,
+  /** Quanto assorbe adesso una presa che misura. */
+  val watt: Int? = null,
+  /** Prima di spegnerlo si chiede conferma: in Home Assistant ha l'etichetta "conferma". */
+  val conferma: Boolean = false,
 ) {
   /** Un dispositivo che non risponde non è "spento" (HOME-006). */
   val raggiungibile
@@ -40,15 +56,115 @@ data class Dispositivo(
       }
 }
 
+/** Le regolazioni di una luce e i valori di adesso. */
+data class Regola(val bianchi: Boolean, val colori: Boolean, val kelvin: Int? = null, val rgb: List<Int>? = null)
+
+/** I colori proposti dal pannello: tre bianchi e quattro tinte. */
+enum class Tinta(val nome: String, val kelvin: Int?, val rgb: List<Int>) {
+  CALDO("Bianco caldo", 2700, listOf(255, 169, 87)),
+  NEUTRO("Bianco neutro", 4000, listOf(255, 209, 163)),
+  FREDDO("Bianco freddo", 6500, listOf(255, 249, 253)),
+  AZZURRO("Azzurro", null, listOf(60, 140, 255)),
+  VIOLA("Viola", null, listOf(140, 80, 255)),
+  ROSA("Rosa", null, listOf(255, 70, 150)),
+  VERDE("Verde", null, listOf(40, 220, 120)),
+}
+
 data class Scena(val id: String, val nome: String)
 
-data class Casa(val scene: List<Scena> = emptyList(), val dispositivi: List<Dispositivo> = emptyList())
+/** Una fonte che suona o trasmette: Spotify, la TV (HOME-015). */
+data class Lettore(
+  val id: String,
+  val nome: String,
+  val stato: String,
+  val titolo: String?,
+  val sotto: String?,
+  /** Indirizzo dell'immagine, relativo a Home Assistant o completo. */
+  val copertina: String?,
+  val volume: Int?,
+  private val funzioni: Int,
+) {
+  val suona
+    get() = stato == "playing" || stato == "buffering"
+
+  fun sa(funzione: Funzione) = funzioni and funzione.bit != 0
+}
+
+/** I bit di `supported_features` dei lettori. */
+enum class Funzione(val bit: Int) {
+  PAUSA(1),
+  VOLUME(4),
+  INDIETRO(16),
+  AVANTI(32),
+  RIPRENDI(16384),
+}
+
+/** La PlayStation, dall'integrazione PlayStation Network: si guarda, non si comanda. */
+data class Console(
+  val nome: String,
+  val stato: String,
+  val gioco: String?,
+  val copertina: String?,
+  val livello: Int?,
+  /** Verso il livello successivo, in percento. */
+  val progresso: Int?,
+  /** Platino, oro, argento e bronzo. */
+  val trofei: List<Int>,
+  /** Ultimo accesso, come lo scrive Home Assistant. */
+  val ultimaVolta: String?,
+) {
+  val raggiungibile
+    get() = stato !in ASSENTI
+}
+
+/** I numeri di ron1nOS, che Home Assistant legge per noi (INFRA-011 nel repo `ron1n`). */
+data class Ron1nos(
+  val calorie: Int?,
+  val obiettivo: Int?,
+  val download: Int?,
+  /** In byte al secondo. */
+  val velocita: Double?,
+  /** Uso del server in percento. */
+  val cpu: Int?,
+  val ram: Int?,
+  val disco: Int?,
+)
+
+data class Automazione(val id: String, val nome: String, val attiva: Boolean, val raggiungibile: Boolean)
+
+data class Meteo(val condizione: String, val gradi: Int?)
+
+data class Casa(
+  val scene: List<Scena> = emptyList(),
+  val dispositivi: List<Dispositivo> = emptyList(),
+  val lettori: List<Lettore> = emptyList(),
+  val console: Console? = null,
+  val ron1nos: Ron1nos? = null,
+  val consumi: List<Consumo> = emptyList(),
+  val automazioni: List<Automazione> = emptyList(),
+  val meteo: Meteo? = null,
+) {
+  val stanze
+    get() = dispositivi.mapNotNull { it.stanza }.distinct()
+}
 
 /** Un'entità come la manda `subscribe_entities`. */
 data class Entita(val stato: String, val attributi: Map<String, JsonElement>)
 
 /** Stanza di ogni entità e quelle da non mostrare, dai registri di Home Assistant. */
-data class Registro(val stanze: Map<String, String> = emptyMap(), val nascoste: Set<String> = emptySet())
+data class Registro(
+  val stanze: Map<String, String> = emptyMap(),
+  val nascoste: Set<String> = emptySet(),
+  /** I lettori che sono PlayStation. */
+  val console: Set<String> = emptySet(),
+  /** I sensori dell'account PlayStation, per nome interno (`trophy_level`…). */
+  val account: Map<String, String> = emptyMap(),
+  /** Le entità da spegnere solo dopo una conferma. */
+  val confermate: Set<String> = emptySet(),
+  /** Il dispositivo di ogni entità, e il nome di ogni dispositivo. */
+  val apparecchi: Map<String, String> = emptyMap(),
+  val nomi: Map<String?, String> = emptyMap(),
+)
 
 /**
  * Applica un evento di `subscribe_entities`: `a` entità nuove, `c` cambiate
@@ -77,9 +193,17 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   val aree = dispositivi.associate { it.jsonObject.testo("id") to it.jsonObject.testo("area_id") }
   val stanze = mutableMapOf<String, String>()
   val nascoste = mutableSetOf<String>()
+  val apparecchi = mutableMapOf<String, String>()
+  val confermate = mutableSetOf<String>()
+  val playstation = mutableMapOf<String?, MutableMap<String, String>>()
   for (voce in (entita["entities"] as? JsonArray).orEmpty()) {
     val e = voce.jsonObject
     val id = e.testo("ei") ?: continue
+    e.testo("di")?.let { apparecchi[id] = it }
+    if ((e["lb"] as? JsonArray).orEmpty().any { it.testo() == "conferma" }) confermate += id
+    if (e.testo("pl") == "playstation_network") {
+      e.testo("tk")?.let { playstation.getOrPut(e.testo("di")) { mutableMapOf() }[it] = id }
+    }
     // "ec": impostazioni e diagnostica, per esempio il LED di una presa.
     // Gli interruttori del robot avviano la base (lavaggio, svuotamento): non
     // sono prese, e un tocco per sbaglio li farebbe partire.
@@ -87,7 +211,12 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
     if ("ec" in e || "hb" in e || baseRobot) nascoste += id
     nomi[e.testo("ai") ?: aree[e.testo("di")]]?.let { stanze[id] = it }
   }
-  return Registro(stanze, nascoste)
+  // Anche gli amici aggiunti hanno livello e trofei: solo l'account ha l'abbonamento.
+  val account = playstation.values.firstOrNull { "ps_plus_status" in it }.orEmpty()
+  val console = playstation.values.flatMap { it.values }.filter { it.startsWith("media_player.") }.toSet()
+  val nomiApparecchi =
+    dispositivi.mapNotNull { d -> d.jsonObject.run { (testo("name_by_user") ?: testo("name"))?.let { testo("id") to it } } }.toMap()
+  return Registro(stanze, nascoste, console, account, confermate, apparecchi, nomiApparecchi)
 }
 
 private val INTEGRAZIONI_ROBOT = setOf("roborock")
@@ -101,7 +230,14 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
   val visibili = entita.filterKeys { it !in registro.nascoste }
   fun nome(id: String, e: Entita) = e.attributi["friendly_name"]?.testo() ?: id.substringAfter('.')
 
+  val consumi = consumi(visibili, registro)
   val scene = visibili.filterKeys { it.startsWith("scene.") }.map { (id, e) -> Scena(id, nome(id, e)) }
+  // Una ciabatta misura tutte le sue prese insieme: il dato va solo nella pagina Consumi.
+  val prese = visibili.keys.filter { it.startsWith("switch.") }.groupingBy { registro.apparecchi[it] }.eachCount()
+  fun watt(id: String, tipo: Tipo): Int? {
+    val apparecchio = registro.apparecchi[id]?.takeIf { tipo == Tipo.PRESA && prese[it] == 1 } ?: return null
+    return consumi.firstOrNull { registro.apparecchi[it.potenza] == apparecchio }?.watt?.roundToInt()
+  }
   val dispositivi =
     visibili.mapNotNull { (id, e) ->
       val tipo = TIPI[id.substringBefore('.')] ?: return@mapNotNull null
@@ -114,13 +250,154 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
           Tipo.PRESA,
           Tipo.TV -> null
         }
-      Dispositivo(id, nome(id, e), registro.stanze[id], tipo, e.stato, percento)
+      // Una presa sola prende il nome del dispositivo: "PC", non "PC Presa".
+      val presa = registro.apparecchi[id]?.takeIf { tipo == Tipo.PRESA && prese[it] == 1 }
+      Dispositivo(id, registro.nomi[presa] ?: nome(id, e), registro.stanze[id], tipo, e.stato, percento, if (tipo == Tipo.LUCE) regola(e) else null, watt(id, tipo), id in registro.confermate)
     }
   return Casa(
     scene.sortedWith(compareBy({ s -> PRIME.indexOf(s.nome.lowercase()).let { if (it < 0) PRIME.size else it } }, { it.nome })),
     dispositivi.sortedWith(compareBy(nullsLast<String>()) { d: Dispositivo -> d.stanza }.thenBy { it.tipo }.thenBy { it.nome }),
+    visibili.filterKeys { it.startsWith("media_player.") && it !in registro.console }.mapNotNull { (id, e) -> lettore(id, nome(id, e), e) }
+      .sortedWith(compareBy({ !it.suona }, { it.nome })),
+    console(visibili, registro),
+    ron1nos(entita),
+    consumi,
+    visibili
+      .filterKeys { it.startsWith("automation.") }
+      .map { (id, e) -> Automazione(id, nome(id, e), e.stato == "on", e.stato == "on" || e.stato == "off") }
+      .sortedBy { it.nome },
+    visibili.entries.firstOrNull { it.key.startsWith("weather.") && it.value.stato !in ASSENTI }?.value?.let {
+      Meteo(it.stato, it.attributi.numero("temperature")?.roundToInt())
+    },
   )
 }
+
+private val ASSENTI = setOf("unavailable", "unknown")
+
+/** Null se non c'è niente da mostrare: spento, assente o fermo senza un titolo. */
+private fun lettore(id: String, nome: String, e: Entita): Lettore? {
+  if (e.stato in ASSENTI || e.stato == "off" || e.stato == "standby") return null
+  fun attributo(chiave: String) = e.attributi[chiave]?.testo()?.ifBlank { null }
+  val app = attributo("app_name")
+  val titolo = attributo("media_title") ?: app ?: return null
+  return Lettore(
+    id,
+    nome,
+    e.stato,
+    titolo,
+    (attributo("media_artist") ?: attributo("media_series_title") ?: app)?.takeIf { it != titolo },
+    attributo("entity_picture"),
+    e.attributi.numero("volume_level")?.let { (it * 100).roundToInt() },
+    e.attributi.numero("supported_features")?.toInt() ?: 0,
+  )
+}
+
+/** Null quando non c'è nemmeno un numero: il widget non occupa spazio. */
+private fun ron1nos(entita: Map<String, Entita>): Ron1nos? {
+  fun numero(nome: String) = entita["sensor.ron1nos_$nome"]?.stato?.toDoubleOrNull()
+  fun intero(nome: String) = numero(nome)?.roundToInt()
+  return Ron1nos(
+      intero("calorie"),
+      intero("calorie_obiettivo"),
+      intero("download_attivi"),
+      numero("download_velocita"),
+      intero("server_cpu"),
+      intero("server_ram"),
+      intero("server_disco"),
+    )
+    .takeIf { it.calorie != null || it.download != null || it.cpu != null }
+}
+
+/** "Nessuno", "2 · 3,4 MB/s". */
+fun Ron1nos.scaricamenti(): String? =
+  when (download) {
+    null -> null
+    0 -> "Nessuno"
+    else -> listOfNotNull("$download", velocita?.let { "%.1f MB/s".format(Locale.ITALIAN, it / 1_000_000) }).joinToString(" · ")
+  }
+
+private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
+  // Se ce n'è più di una, quella su cui si sta giocando.
+  val e = registro.console.mapNotNull { entita[it] }.maxByOrNull { it.stato == "playing" } ?: return null
+  fun sensore(nome: String) = entita[registro.account[nome]]?.stato?.takeIf { it !in ASSENTI }
+  fun numero(nome: String) = sensore(nome)?.toDoubleOrNull()?.roundToInt()
+  return Console(
+    e.attributi["friendly_name"]?.testo() ?: "PlayStation",
+    e.stato,
+    // Con il profilo "non in linea" la console risulta spenta, ma il gioco a volte arriva lo stesso.
+    e.attributi["media_title"]?.testo()?.takeIf { e.stato == "playing" } ?: sensore("now_playing"),
+    if (e.stato == "playing") e.attributi["entity_picture"]?.testo()
+    else sensore("now_playing")?.let { entita[registro.account["now_playing_image"]]?.attributi?.get("entity_picture")?.testo() },
+    numero("trophy_level"),
+    numero("trophy_level_progress"),
+    listOf("platinum", "gold", "silver", "bronze").mapNotNull { numero("earned_trophies_$it") },
+    sensore("last_online"),
+  )
+}
+
+/** "In gioco", "Accesa", "Spenta · ieri 22:10". */
+fun Console.descrizione(adesso: ZonedDateTime): String =
+  when {
+    !raggiungibile -> "Non raggiungibile"
+    gioco != null -> "In gioco"
+    stato != "off" -> "Accesa"
+    else -> listOfNotNull("Spenta", ultimaVolta?.let { quando(it, adesso) }).joinToString(" · ")
+  }
+
+private fun quando(istante: String, adesso: ZonedDateTime): String? {
+  val allora = runCatching { OffsetDateTime.parse(istante).atZoneSameInstant(adesso.zone) }.getOrNull() ?: return null
+  return when (ChronoUnit.DAYS.between(allora.toLocalDate(), adesso.toLocalDate())) {
+    0L -> "oggi ${allora.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+    1L -> "ieri ${allora.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+    else -> allora.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ITALIAN))
+  }
+}
+
+private val MODI_COLORE = setOf("hs", "xy", "rgb", "rgbw", "rgbww")
+
+/** Null se la luce si può solo accendere e spegnere. */
+private fun regola(e: Entita): Regola? {
+  val modi = (e.attributi["supported_color_modes"] as? JsonArray).orEmpty().mapNotNull { it.testo() }.toSet()
+  if ((modi - "onoff").isEmpty()) return null
+  return Regola(
+    bianchi = "color_temp" in modi,
+    colori = modi.any { it in MODI_COLORE },
+    // Fuori dai bianchi alcune luci lasciano scritto l'ultimo valore.
+    kelvin = e.attributi.numero("color_temp_kelvin")?.roundToInt()?.takeIf { e.attributi["color_mode"]?.testo() == "color_temp" },
+    rgb = (e.attributi["rgb_color"] as? JsonArray)?.mapNotNull { it.testo()?.toDoubleOrNull()?.roundToInt() }?.takeIf { it.size == 3 },
+  )
+}
+
+/** Le tinte che questa luce sa fare: i bianchi si ottengono anche dal colore. */
+fun Regola.tinte(): List<Tinta> = Tinta.entries.filter { colori || (bianchi && it.kelvin != null) }
+
+/** La tinta di adesso, se è una di quelle proposte. */
+fun Regola.tinta(): Tinta? =
+  if (kelvin != null) {
+    Tinta.entries.firstOrNull { it.kelvin != null && abs(it.kelvin - kelvin) <= SCARTO_KELVIN }
+  } else {
+    // Le luci arrotondano il colore e lo riportano al massimo della
+    // luminosità: basta che ci somigli.
+    rgb?.let { ora ->
+      tinte().firstOrNull { t -> t.rgb.pieno().zip(ora.pieno()).all { (a, b) -> abs(a - b) <= SCARTO_RGB } }
+    }
+  }
+
+private fun List<Int>.pieno() = max().coerceAtLeast(1).let { m -> map { it * 255 / m } }
+
+private const val SCARTO_KELVIN = 150
+private const val SCARTO_RGB = 25
+
+/** I dati per `light.turn_on` con questa tinta. */
+fun Regola.dati(tinta: Tinta): JsonObject = buildJsonObject {
+  if (bianchi && tinta.kelvin != null) {
+    put("color_temp_kelvin", tinta.kelvin)
+  } else {
+    putJsonArray("rgb_color") { tinta.rgb.forEach { add(it) } }
+  }
+}
+
+fun luminosita(percento: Int): JsonObject = buildJsonObject { put("brightness_pct", percento.coerceIn(1, 100)) }
 
 /** Una riga: "2 luci e 1 presa accese", "Tutto spento". */
 fun Casa.riassunto(): String {
@@ -149,7 +426,7 @@ fun Dispositivo.descrizione(): String {
       percento != null -> null
       else -> "Accesa"
     }
-  return listOfNotNull(stanza, testo, percento?.takeIf { raggiungibile }?.let { "$it%" }).joinToString(" · ")
+  return listOfNotNull(stanza, testo, percento?.takeIf { raggiungibile }?.let { "$it%" }, watt?.takeIf { acceso }?.let { "$it W" }).joinToString(" · ")
 }
 
 private val STATI_ROBOT =
@@ -161,6 +438,30 @@ private val STATI_ROBOT =
     "idle" to "Fermo",
     "error" to "Ha un problema",
   )
+
+/** Cosa è acceso in una stanza: "2 luci e 1 presa accese". */
+fun Casa.riassunto(stanza: String) = Casa(dispositivi = dispositivi.filter { it.stanza == stanza }).riassunto()
+
+private val CONDIZIONI =
+  mapOf(
+    "clear-night" to "Sereno",
+    "cloudy" to "Nuvoloso",
+    "exceptional" to "Allerta",
+    "fog" to "Nebbia",
+    "hail" to "Grandine",
+    "lightning" to "Temporale",
+    "lightning-rainy" to "Temporale",
+    "partlycloudy" to "Poco nuvoloso",
+    "pouring" to "Pioggia forte",
+    "rainy" to "Pioggia",
+    "snowy" to "Neve",
+    "snowy-rainy" to "Nevischio",
+    "sunny" to "Sereno",
+    "windy" to "Vento",
+    "windy-variant" to "Vento",
+  )
+
+fun Meteo.descrizione() = listOfNotNull(CONDIZIONI[condizione], gradi?.let { "$it°" }).joinToString(" · ")
 
 /** Servizio da chiamare quando si tocca il dispositivo. */
 fun Dispositivo.comando(): Pair<String, String> =

@@ -2,6 +2,24 @@
 
 ## 2026-12-23
 
+- Conferma prima di spegnere i dispositivi con l'etichetta "conferma" in Home Assistant
+  ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
+- Pagina Consumi: potenza delle ultime 24 ore ed energia degli ultimi 7 giorni di
+  ogni presa che misura, e i watt sul suo riquadro
+  ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
+- Schermata bloccata e PIN con la home sfocata dietro, aggiornata dal vivo
+  ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
+- Widget ron1nOS: calorie del giorno, download e stato del server, letti da Home
+  Assistant ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
+- Widget "Continua a guardare" di Nuvio: i titoli lasciati a metà, collegando
+  l'account con un codice dal telefono
+  ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
+- Menu laterale con Casa, Stanze e Automazioni, e una colonna di widget a destra:
+  cosa suona o va in onda, la PlayStation con gioco e trofei, e il robot con avvia, pausa e ritorno alla base.
+  Il meteo di Home Assistant in testata e sulla schermata bloccata
+  ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
+- Luminosità e colore delle luci: si aprono dal pulsante sul riquadro o tenendolo
+  premuto ([#3](https://github.com/1r0n51uv/ron1n-home/pull/3))
 - Collegamento a Home Assistant: accesso con l'utente del pannello, scene, luci,
   prese, TV e robot in tempo reale, un tocco per accendere e spegnere,
   con un'animazione finché il nuovo stato non è confermato.

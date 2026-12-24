@@ -16,7 +16,8 @@ dell'interfaccia in italiano.
 - Temi e bozzetti in `docs/bozzetti`. Colori e caratteri solo dai token in
   `ui/Tema.kt`; il rosso è un segnale, per l'azione principale e i problemi.
 - Testi brevi e calmi, niente punti esclamativi né emoji. Separatore `·`.
-- La sfocatura dal vivo vuole Android 12: qui non c'è.
+- La sfocatura di Android vuole la versione 12: qui non c'è. La schermata
+  bloccata usa `Sfocata` (`ui/Sfocata.kt`), che sfoca una copia al secondo.
 - Ogni PR porta i suoi test unitari e una riga in cima a `CHANGELOG.md`, con il
   link alla PR, sotto la sezione del giorno (`## AAAA-MM-GG`).
 - Prima di consegnare: `./gradlew testDebugUnitTest lintRelease

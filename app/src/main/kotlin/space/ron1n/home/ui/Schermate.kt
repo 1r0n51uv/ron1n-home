@@ -54,13 +54,13 @@ private fun adesso(): LocalDateTime {
 private fun LocalDateTime.data() = format(DATA).replaceFirstChar { it.titlecase(Locale.ITALIAN) }
 
 @Composable
-fun Bloccato(stato: String, onSblocca: () -> Unit) {
+fun Bloccato(stato: String, meteo: String?, onSblocca: () -> Unit) {
   val ora = adesso()
   Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp)) {
     Sigillo(64.dp)
     Spacer(Modifier.weight(1f))
     BasicText(ora.format(ORA), style = numeri(148.sp))
-    BasicText(ora.data(), style = testo(28.sp, Colori.tenue))
+    BasicText(listOfNotNull(ora.data(), meteo).joinToString(" · "), style = testo(28.sp, Colori.tenue))
     Spacer(Modifier.weight(1f))
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
       BasicText(stato, style = testo(18.sp, Colori.tenue))

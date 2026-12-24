@@ -1,5 +1,6 @@
 package space.ron1n.home.casa
 
+import java.time.ZonedDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -152,6 +153,151 @@ class CasaTest {
     assertEquals("Si avvia", robot.attesa())
     assertFalse(robot.haRisposto(robot))
     assertTrue(robot.copy(stato = "cleaning").haRisposto(robot))
+  }
+
+  @Test
+  fun `una luce dice cosa si può regolare`() {
+    fun luce(attributi: String) =
+      casa(applica(emptyMap(), oggetto("""{"a":{"light.x":{"s":"on","a":$attributi}}}""")), Registro()).dispositivi.first()
+
+    assertNull(luce("""{"supported_color_modes":["onoff"]}""").regola)
+    assertEquals(emptyList<Tinta>(), luce("""{"supported_color_modes":["brightness"]}""").regola!!.tinte())
+    val bianca = luce("""{"supported_color_modes":["color_temp"],"color_mode":"color_temp","color_temp_kelvin":2702}""")
+    assertEquals(listOf(Tinta.CALDO, Tinta.NEUTRO, Tinta.FREDDO), bianca.regola!!.tinte())
+    assertEquals(Tinta.CALDO, bianca.regola.tinta())
+
+    val striscia =
+      luce("""{"supported_color_modes":["color_temp","xy"],"color_mode":"xy","color_temp_kelvin":2700,"rgb_color":[62,138,255]}""")
+    assertEquals(Tinta.entries, striscia.regola!!.tinte())
+    assertEquals(Tinta.AZZURRO, striscia.regola.tinta())
+    // La striscia vera riporta il verde al massimo della luminosità.
+    assertEquals(Tinta.VERDE, Regola(bianchi = true, colori = true, rgb = listOf(47, 255, 137)).tinta())
+  }
+
+  @Test
+  fun `il colore si manda come la luce lo capisce`() {
+    val tutto = Regola(bianchi = true, colori = true)
+    assertEquals(oggetto("""{"color_temp_kelvin":2700}"""), tutto.dati(Tinta.CALDO))
+    assertEquals(oggetto("""{"rgb_color":[60,140,255]}"""), tutto.dati(Tinta.AZZURRO))
+    assertEquals(oggetto("""{"rgb_color":[255,169,87]}"""), Regola(bianchi = false, colori = true).dati(Tinta.CALDO))
+    assertEquals(oggetto("""{"brightness_pct":1}"""), luminosita(0))
+  }
+
+  @Test
+  fun `in riproduzione compaiono solo le fonti che hanno qualcosa`() {
+    val casa =
+      casa(
+        applica(
+          emptyMap(),
+          oggetto(
+            """{"a":{
+            "media_player.tv":{"s":"idle","a":{"friendly_name":"TV","app_name":"ron1n tvOS","supported_features":1}},
+            "media_player.spotify":{"s":"playing","a":{"friendly_name":"Spotify","media_title":"Brano",
+              "media_artist":"Artista","volume_level":0.42,"supported_features":16437}},
+            "media_player.cassa":{"s":"idle","a":{"friendly_name":"Cassa"}},
+            "media_player.spenta":{"s":"off","a":{"friendly_name":"Spenta","media_title":"Vecchio"}}}}""",
+          ),
+        ),
+        Registro(),
+      )
+    assertEquals(listOf("Spotify", "TV"), casa.lettori.map { it.nome })
+    val spotify = casa.lettori.first()
+    assertEquals("Artista", spotify.sotto)
+    assertEquals(42, spotify.volume)
+    assertTrue(spotify.sa(Funzione.PAUSA) && spotify.sa(Funzione.VOLUME) && spotify.sa(Funzione.AVANTI))
+    assertFalse(casa.lettori.last().sa(Funzione.AVANTI))
+    assertNull(casa.lettori.last().sotto)
+  }
+
+  @Test
+  fun `la PlayStation mostra il gioco e i trofei dell'account, non quelli degli amici`() {
+    val registro =
+      registro(
+        elenco("[]"),
+        elenco("[]"),
+        oggetto(
+          """{"entities":[
+          {"ei":"media_player.ps5","pl":"playstation_network","di":"c","tk":"playstation"},
+          {"ei":"sensor.amico_livello","pl":"playstation_network","di":"b","tk":"trophy_level"},
+          {"ei":"sensor.livello","pl":"playstation_network","di":"a","tk":"trophy_level"},
+          {"ei":"image.gioco","pl":"playstation_network","di":"a","tk":"now_playing_image"},
+          {"ei":"sensor.gioco","pl":"playstation_network","di":"a","tk":"now_playing"},
+          {"ei":"sensor.ultima","pl":"playstation_network","di":"a","tk":"last_online"},
+          {"ei":"binary_sensor.plus","pl":"playstation_network","di":"a","tk":"ps_plus_status"}]}""",
+        ),
+      )
+    val entita =
+      applica(
+        emptyMap(),
+        oggetto(
+          """{"a":{
+          "media_player.ps5":{"s":"playing","a":{"friendly_name":"PlayStation 5","media_title":"Gioco"}},
+          "sensor.amico_livello":{"s":"900","a":{}},"sensor.livello":{"s":"120","a":{}},
+          "sensor.ultima":{"s":"2026-12-22T21:10:00+00:00","a":{}}}}""",
+        ),
+      )
+    val adesso = ZonedDateTime.parse("2026-12-23T18:00:00+01:00[Europe/Rome]")
+    val casa = casa(entita, registro)
+    assertEquals(emptyList<Lettore>(), casa.lettori)
+    assertEquals("Gioco", casa.console!!.gioco)
+    assertEquals(120, casa.console.livello)
+    assertEquals("In gioco", casa.console.descrizione(adesso))
+
+    val spenta = casa(applica(entita, oggetto("""{"c":{"media_player.ps5":{"+":{"s":"off"}}}}""")), registro).console!!
+    assertNull(spenta.gioco)
+    assertEquals("Spenta · ieri 22:10", spenta.descrizione(adesso))
+    val nascosta = applica(entita, oggetto("""{"a":{"sensor.gioco":{"s":"Altro gioco","a":{}},"image.gioco":{"s":"x","a":{"entity_picture":"/copertina"}}},"c":{"media_player.ps5":{"+":{"s":"off"}}}}"""))
+    assertEquals("Altro gioco", casa(nascosta, registro).console!!.gioco)
+    assertEquals("/copertina", casa(nascosta, registro).console!!.copertina)
+    assertEquals("In gioco", casa(nascosta, registro).console!!.descrizione(adesso))
+    assertEquals("Non raggiungibile", spenta.copy(stato = "unavailable").descrizione(adesso))
+  }
+
+  @Test
+  fun `chiede conferma solo per le entità con l'etichetta`() {
+    val registro =
+      registro(
+        elenco("[]"),
+        elenco("[]"),
+        oggetto("""{"entities":[{"ei":"switch.a","pl":"demo","lb":["altro","conferma"]},{"ei":"switch.b","pl":"demo","lb":[]}]}"""),
+      )
+    val casa = casa(applica(emptyMap(), oggetto("""{"a":{"switch.a":{"s":"on","a":{}},"switch.b":{"s":"on","a":{}}}}""")), registro)
+    assertEquals(listOf("switch.a"), casa.dispositivi.filter { it.conferma }.map { it.id })
+  }
+
+  @Test
+  fun `i numeri di ron1nOS, e niente widget senza`() {
+    fun con(stati: String) = casa(applica(emptyMap(), oggetto("""{"a":{$stati}}""")), Registro()).ron1nos
+    val dati =
+      con(
+        """"sensor.ron1nos_calorie":{"s":"1240","a":{}},"sensor.ron1nos_calorie_obiettivo":{"s":"unknown","a":{}},
+        "sensor.ron1nos_download_attivi":{"s":"2","a":{}},"sensor.ron1nos_download_velocita":{"s":"3400000","a":{}}""",
+      )!!
+    assertEquals(1240, dati.calorie)
+    assertNull(dati.obiettivo)
+    assertEquals("2 · 3,4 MB/s", dati.scaricamenti())
+    assertEquals("Nessuno", dati.copy(download = 0).scaricamenti())
+    assertNull(con(""""sensor.ron1nos_calorie":{"s":"unavailable","a":{}}"""))
+  }
+
+  @Test
+  fun `automazioni e meteo`() {
+    val casa =
+      casa(
+        applica(
+          emptyMap(),
+          oggetto(
+            """{"a":{
+            "automation.sera":{"s":"on","a":{"friendly_name":"Sera"}},
+            "automation.alba":{"s":"unavailable","a":{"friendly_name":"Alba"}},
+            "weather.casa":{"s":"partlycloudy","a":{"temperature":8.6}}}}""",
+          ),
+        ),
+        Registro(),
+      )
+    assertEquals(listOf("Alba" to false, "Sera" to true), casa.automazioni.map { it.nome to it.attiva })
+    assertFalse(casa.automazioni.first().raggiungibile)
+    assertEquals("Poco nuvoloso · 9°", casa.meteo!!.descrizione())
   }
 
   @Test
