@@ -267,7 +267,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
     consumi,
     visibili
       .filterKeys { it.startsWith("automation.") }
-      .map { (id, e) -> Automazione(id, nome(id, e), e.stato == "on", e.stato == "on" || e.stato == "off") }
+      .map { (id, e) -> Automazione(id, nome(id, e), e.stato == "on", e.stato == "on" || e.stato == "off", ultima = e.istante("last_triggered")) }
       .sortedBy { it.nome },
     visibili.entries.firstOrNull { it.key.startsWith("weather.") && it.value.stato !in ASSENTI }?.value?.let {
       Meteo(it.stato, it.attributi.numero("temperature")?.roundToInt())

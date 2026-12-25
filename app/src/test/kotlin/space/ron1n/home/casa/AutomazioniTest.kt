@@ -46,6 +46,14 @@ class AutomazioniTest {
   }
 
   @Test
+  fun `se l'orario non si può leggere resta l'ultima volta`() {
+    fun ultima(quando: String) = Automazione("automation.a", "A", true, true, ultima = Instant.parse(quando)).descrizione(sole, adesso)
+    assertEquals("Ultima volta oggi 07:30", ultima("2026-12-25T06:30:00Z"))
+    assertEquals("Ultima volta ieri 16:39", ultima("2026-12-24T15:39:00Z"))
+    assertEquals("Ultima volta 2 dicembre", ultima("2026-12-02T15:39:00Z"))
+  }
+
+  @Test
   fun `senza un orario non se ne inventa uno`() {
     assertEquals("Attiva", quando("""{"triggers":[{"trigger":"state","entity_id":"light.a"}]}"""))
     assertEquals("Attiva", quando("""{"triggers":[{"trigger":"time","at":"input_datetime.sveglia"}]}"""))

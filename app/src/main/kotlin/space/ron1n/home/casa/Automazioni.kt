@@ -31,6 +31,8 @@ data class Automazione(
   val inneschi: List<Innesco> = emptyList(),
   /** I giorni in cui le sue condizioni la lasciano partire. */
   val giorni: Set<DayOfWeek> = TUTTI,
+  /** L'ultima volta che è partita. */
+  val ultima: Instant? = null,
 )
 
 private val TUTTI = DayOfWeek.entries.toSet()
@@ -57,19 +59,28 @@ fun Automazione.prossima(sole: Sole?, adesso: ZonedDateTime): ZonedDateTime? {
 }
 
 private val ORA = DateTimeFormatter.ofPattern("HH:mm")
+private val DATA = DateTimeFormatter.ofPattern("d MMMM", Locale.ITALIAN)
 private val GIORNO_E_ORA = DateTimeFormatter.ofPattern("EEEE HH:mm", Locale.ITALIAN)
 
-/** "Oggi 16:39", "Domani 10:00", "Lunedì 10:00", oppure solo se è attiva. */
+/**
+ * "Oggi 16:39", "Domani 10:00", "Lunedì 10:00". Home Assistant dice quando parte
+ * solo agli amministratori: agli altri resta l'ultima volta.
+ */
 fun Automazione.descrizione(sole: Sole?, adesso: ZonedDateTime): String {
   if (!raggiungibile) return "Non disponibile"
   if (!attiva) return "Sospesa"
-  val quando = prossima(sole, adesso) ?: return "Attiva"
-  return when (ChronoUnit.DAYS.between(adesso.toLocalDate(), quando.toLocalDate())) {
-    0L -> "Oggi ${quando.format(ORA)}"
-    1L -> "Domani ${quando.format(ORA)}"
-    else -> quando.format(GIORNO_E_ORA).replaceFirstChar { it.uppercase() }
-  }
+  val quando = prossima(sole, adesso) ?: return ultima?.let { "Ultima volta ${relativo(it.atZone(adesso.zone), adesso)}" } ?: "Attiva"
+  return relativo(quando, adesso).replaceFirstChar { it.uppercase() }
 }
+
+private fun relativo(quando: ZonedDateTime, adesso: ZonedDateTime): String =
+  when (ChronoUnit.DAYS.between(adesso.toLocalDate(), quando.toLocalDate())) {
+    -1L -> "ieri ${quando.format(ORA)}"
+    0L -> "oggi ${quando.format(ORA)}"
+    1L -> "domani ${quando.format(ORA)}"
+    in 2L..7L -> quando.format(GIORNO_E_ORA)
+    else -> quando.format(DATA)
+  }
 
 /** Legge la configurazione di un'automazione: Home Assistant accetta i nomi nuovi e quelli vecchi. */
 internal fun Automazione.con(configurazione: JsonObject): Automazione {
