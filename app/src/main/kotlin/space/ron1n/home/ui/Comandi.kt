@@ -17,12 +17,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
+import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.ErroreCasa
+import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.attesa
+import space.ron1n.home.casa.coinvolti
 import space.ron1n.home.casa.comando
 import space.ron1n.home.casa.haRisposto
+import space.ron1n.home.casa.problema
 
 private const val AVVISO_MS = 5000L
 
@@ -67,6 +71,15 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
     daConfermare?.let(::esegui)
     daConfermare = null
   }
+
+  /** Avvia una scena e dice per nome chi non può rispondere (HOME-005). */
+  fun avvia(scena: Scena, casa: Casa) {
+    manda(scena.nome, scena.id, "scene", "turn_on")
+    val muti = casa.coinvolti(scena).filter { it.problema }
+    if (muti.isNotEmpty()) avviso = "${scena.nome}: ${muti.joinToString(", ") { it.nome }} non risponde".let { if (muti.size > 1) it.replace("risponde", "rispondono") else it }
+  }
+
+  fun sospendi(a: Automazione) = manda(a.nome, a.id, "automation", if (a.attiva) "turn_off" else "turn_on")
 
   private fun esegui(d: Dispositivo) {
     val (dominio, servizio) = d.comando()

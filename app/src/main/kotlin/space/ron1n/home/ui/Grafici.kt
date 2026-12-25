@@ -44,11 +44,11 @@ fun Linea(punti: List<Punto>, inizio: Long, fine: Long, massimo: Double, scelto:
           close()
         }
       drawPath(area, Colori.vetro)
-      drawPath(linea, Colori.chiaro, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+      drawPath(linea, Colori.testo, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
     if (scelto != null) {
       drawLine(Colori.tenue, Offset(x(scelto), 0f), Offset(x(scelto), size.height), 1.dp.toPx())
-      drawCircle(Colori.chiaro, 5.dp.toPx(), Offset(x(scelto), y(scelto)))
+      drawCircle(Colori.testo, 5.dp.toPx(), Offset(x(scelto), y(scelto)))
     }
   }
 }
@@ -90,13 +90,13 @@ fun Barre(valori: List<Double>, massimo: Double, scelta: Int, modifier: Modifier
             ),
           )
         }
-      drawPath(barra, if (i == scelta) Colori.chiaro else Colori.barra)
+      drawPath(barra, if (i == scelta) Colori.barraScelta else Colori.barra)
     }
   }
 }
 
 private fun DrawScope.griglia() {
-  for (y in listOf(0f, size.height / 2, size.height)) drawLine(Colori.bordo, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+  for (y in listOf(0f, size.height / 2, size.height)) drawLine(Colori.linea, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
 }
 
 /**

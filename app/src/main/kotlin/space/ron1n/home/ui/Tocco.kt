@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -80,7 +79,7 @@ fun Modifier.toccabile(
     }
     .drawWithContent {
       drawContent()
-      drawRect(Color.White, alpha = SCHIARITA * forza.value)
+      drawRect(Colori.tema.lampo, alpha = SCHIARITA * forza.value)
     }
     .combinedClickable(
       interazioni,
@@ -124,6 +123,6 @@ fun Modifier.rispondeAlTocco(raggio: Dp): Modifier = composed {
     }
     .drawWithContent {
       drawContent()
-      drawRoundRect(Color.White, cornerRadius = CornerRadius(raggio.toPx()), alpha = SCHIARITA * forza.value)
+      drawRoundRect(Colori.tema.lampo, cornerRadius = CornerRadius(raggio.toPx()), alpha = SCHIARITA * forza.value)
     }
 }

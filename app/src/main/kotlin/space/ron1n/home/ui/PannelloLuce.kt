@@ -68,9 +68,17 @@ fun PannelloLuce(
   onRegola: (JsonObject) -> Unit,
   onChiudi: () -> Unit,
 ) {
-  val regola = luce.regola ?: return
-
   Sopra(onChiudi) {
+    ComandiLuce(luce, stato, problema, onInterruttore, onRegola)
+    Pulsante("Chiudi", onChiudi, Modifier.fillMaxWidth())
+  }
+}
+
+/** Interruttore, luminosità e colore: nel pannello e nella pagina della stanza. */
+@Composable
+fun ComandiLuce(luce: Dispositivo, stato: String, problema: Boolean, onInterruttore: () -> Unit, onRegola: (JsonObject) -> Unit) {
+  val regola = luce.regola ?: return
+  Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
       Box(
         Modifier.size(56.dp).clip(CircleShape).background(if (luce.acceso) Colori.luce else Colori.vetroForte),
@@ -80,7 +88,7 @@ fun PannelloLuce(
           painterResource(R.drawable.ic_luce),
           null,
           Modifier.size(28.dp),
-          colorFilter = ColorFilter.tint(if (luce.acceso) Colori.suRosso else Colori.chiaro),
+          colorFilter = ColorFilter.tint(if (luce.acceso) Colori.suPieno else Colori.testo),
         )
       }
       Column(Modifier.weight(1f)) {
@@ -102,8 +110,6 @@ fun PannelloLuce(
         }
       }
     }
-
-    Pulsante("Chiudi", onChiudi, Modifier.fillMaxWidth())
   }
 }
 
@@ -111,8 +117,8 @@ fun PannelloLuce(
 private fun Campione(colore: Color, nome: String, scelto: Boolean, onClick: () -> Unit) {
   Box(
     Modifier.toccabile(36.dp, nome, onClick = onClick)
-      .size(72.dp)
-      .then(if (scelto) Modifier.border(3.dp, Colori.chiaro, CircleShape) else Modifier)
+      .size(64.dp)
+      .then(if (scelto) Modifier.border(3.dp, Colori.testo, CircleShape) else Modifier)
       .padding(8.dp)
       .clip(CircleShape)
       .background(colore)
@@ -128,7 +134,7 @@ fun Interruttore(acceso: Boolean, descrizione: String, onClick: () -> Unit) {
   Box(
     Modifier.toccabile(28.dp, descrizione, onClick = onClick)
       .size(88.dp, 56.dp)
-      .vetro(28.dp, if (acceso) Colori.chiaro else Colori.vetroForte)
+      .vetro(28.dp, if (acceso) Colori.tema.interruttore else Colori.vetroForte)
       .padding(6.dp)
       .semantics {
         contentDescription = descrizione
@@ -136,7 +142,7 @@ fun Interruttore(acceso: Boolean, descrizione: String, onClick: () -> Unit) {
       },
     if (acceso) Alignment.CenterEnd else Alignment.CenterStart,
   ) {
-    Box(Modifier.size(44.dp).clip(CircleShape).background(if (acceso) Colori.suRosso else Colori.chiaro))
+    Box(Modifier.size(44.dp).clip(CircleShape).background(if (acceso) Colori.tema.pomello else Colori.tema.pomelloSpento))
   }
 }
 
@@ -218,7 +224,7 @@ private fun Luminosita(attuale: Int, onScelta: (Int) -> Unit) {
             val largo = (if (premuto) 10 else 6).dp.toPx()
             val alto = size.height * 0.46f
             drawRoundRect(
-              Colori.suRosso.copy(alpha = 0.55f),
+              Colori.suPieno.copy(alpha = 0.55f),
               Offset(fine - largo - 10.dp.toPx(), (size.height - alto) / 2),
               Size(largo, alto),
               CornerRadius(largo / 2),
@@ -232,7 +238,7 @@ private fun Luminosita(attuale: Int, onScelta: (Int) -> Unit) {
         painterResource(R.drawable.ic_sole),
         null,
         Modifier.size(28.dp),
-        colorFilter = ColorFilter.tint(if (valore > 12) Colori.suRosso else Colori.chiaro),
+        colorFilter = ColorFilter.tint(if (valore > 12) Colori.suPieno else Colori.testo),
       )
     }
   }

@@ -133,7 +133,7 @@ private fun Campo(
         keyboardOptions = opzioni,
         onKeyboardAction = invio,
         textStyle = testo(22.sp),
-        cursorBrush = SolidColor(Colori.chiaro),
+        cursorBrush = SolidColor(Colori.testo),
         decorator = cornice,
       )
     } else {
@@ -144,7 +144,7 @@ private fun Campo(
         onKeyboardAction = invio,
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = testo(22.sp),
-        cursorBrush = SolidColor(Colori.chiaro),
+        cursorBrush = SolidColor(Colori.testo),
         decorator = cornice,
       )
     }

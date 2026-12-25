@@ -1,5 +1,6 @@
 package space.ron1n.home.casa
 
+import java.time.OffsetDateTime
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -70,7 +71,12 @@ enum class Tinta(val nome: String, val kelvin: Int?, val rgb: List<Int>) {
   VERDE("Verde", null, listOf(40, 220, 120)),
 }
 
-data class Scena(val id: String, val nome: String)
+data class Scena(
+  val id: String,
+  val nome: String,
+  /** Le entità che cambia. */
+  val entita: List<String> = emptyList(),
+)
 
 /** Una fonte che suona o trasmette: Spotify, la TV (HOME-015). */
 data class Lettore(
@@ -128,10 +134,6 @@ data class Ron1nos(
   val disco: Int?,
 )
 
-data class Automazione(val id: String, val nome: String, val attiva: Boolean, val raggiungibile: Boolean)
-
-data class Meteo(val condizione: String, val gradi: Int?)
-
 data class Casa(
   val scene: List<Scena> = emptyList(),
   val dispositivi: List<Dispositivo> = emptyList(),
@@ -141,6 +143,7 @@ data class Casa(
   val consumi: List<Consumo> = emptyList(),
   val automazioni: List<Automazione> = emptyList(),
   val meteo: Meteo? = null,
+  val sole: Sole? = null,
 ) {
   val stanze
     get() = dispositivi.mapNotNull { it.stanza }.distinct()
@@ -229,7 +232,9 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
   fun nome(id: String, e: Entita) = e.attributi["friendly_name"]?.testo() ?: id.substringAfter('.')
 
   val consumi = consumi(visibili, registro)
-  val scene = visibili.filterKeys { it.startsWith("scene.") }.map { (id, e) -> Scena(id, nome(id, e)) }
+  val scene = visibili.filterKeys { it.startsWith("scene.") }.map { (id, e) ->
+    Scena(id, nome(id, e), (e.attributi["entity_id"] as? JsonArray).orEmpty().mapNotNull { it.testo() })
+  }
   // Una ciabatta misura tutte le sue prese insieme: il dato va solo nella pagina Consumi.
   val prese = visibili.keys.filter { it.startsWith("switch.") }.groupingBy { registro.apparecchi[it] }.eachCount()
   fun watt(id: String, tipo: Tipo): Int? {
@@ -267,8 +272,12 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
     visibili.entries.firstOrNull { it.key.startsWith("weather.") && it.value.stato !in ASSENTI }?.value?.let {
       Meteo(it.stato, it.attributi.numero("temperature")?.roundToInt())
     },
+    entita["sun.sun"]?.let { Sole(it.stato == "above_horizon", it.istante("next_rising"), it.istante("next_setting")) },
   )
 }
+
+private fun Entita.istante(nome: String) =
+  attributi[nome]?.testo()?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
 
 private val ASSENTI = setOf("unavailable", "unknown")
 
@@ -396,21 +405,22 @@ fun Regola.dati(tinta: Tinta): JsonObject = buildJsonObject {
 
 fun luminosita(percento: Int): JsonObject = buildJsonObject { put("brightness_pct", percento.coerceIn(1, 100)) }
 
+private fun conta(accesi: List<Dispositivo>): List<String> {
+  fun quanti(tipo: Tipo) = accesi.count { it.tipo == tipo }.takeIf { it > 0 }
+  return listOfNotNull(
+    quanti(Tipo.LUCE)?.let { if (it == 1) "1 luce" else "$it luci" },
+    quanti(Tipo.PRESA)?.let { if (it == 1) "1 presa" else "$it prese" },
+    quanti(Tipo.TV)?.let { "$it TV" },
+  )
+}
+
 /** Una riga: "2 luci e 1 presa accese", "Tutto spento". */
 fun Casa.riassunto(): String {
-  fun accesi(tipo: Tipo) = dispositivi.count { it.tipo == tipo && it.acceso }
-  val luci = accesi(Tipo.LUCE)
-  val prese = accesi(Tipo.PRESA)
-  val tv = accesi(Tipo.TV)
-  val parti =
-    listOfNotNull(
-      luci.takeIf { it > 0 }?.let { if (it == 1) "1 luce" else "$it luci" },
-      prese.takeIf { it > 0 }?.let { if (it == 1) "1 presa" else "$it prese" },
-      tv.takeIf { it > 0 }?.let { "$it TV" },
-    )
+  val accesi = dispositivi.filter { it.acceso && it.tipo != Tipo.ROBOT }
+  val parti = conta(accesi)
   if (parti.isEmpty()) return "Tutto spento"
   val elenco = listOf(parti.dropLast(1).joinToString(", "), parti.last()).filter { it.isNotEmpty() }.joinToString(" e ")
-  return "$elenco ${if (luci + prese + tv == 1) "accesa" else "accese"}"
+  return "$elenco ${if (accesi.size == 1) "accesa" else "accese"}"
 }
 
 fun Dispositivo.descrizione(): String {
@@ -440,6 +450,36 @@ private val STATI_ROBOT =
 /** Cosa è acceso in una stanza: "2 luci e 1 presa accese". */
 fun Casa.riassunto(stanza: String) = Casa(dispositivi = dispositivi.filter { it.stanza == stanza }).riassunto()
 
+/** Un dispositivo che dovrebbe rispondere e non risponde. */
+val Dispositivo.problema
+  get() = !raggiungibile && !dorme
+
+/** Quello che è acceso e quello che ha un problema; il robot ha già il suo widget (HOME-005). */
+fun Casa.adesso(): List<Dispositivo> = dispositivi.filter { it.tipo != Tipo.ROBOT && (it.acceso || it.problema) }.sortedBy { it.problema }
+
+/** Una stanza in una riga: "2 luci, 1 presa", "Tutto spento", "1 problema". */
+data class Riepilogo(val nome: String, val testo: String, val problema: Boolean, val acceso: Tipo?)
+
+fun Casa.riepiloghi(): List<Riepilogo> =
+  stanze.map { stanza ->
+    val qui = dispositivi.filter { it.stanza == stanza }
+    val problemi = qui.count { it.problema }
+    val accesi = qui.filter { it.acceso && it.tipo != Tipo.ROBOT }
+    val testo =
+      when {
+        problemi == 1 -> "${qui.first { it.problema }.nome} non risponde"
+        problemi > 1 -> "$problemi problemi"
+        accesi.isEmpty() -> "Tutto spento"
+        else -> conta(accesi).joinToString(", ")
+      }
+    Riepilogo(stanza, testo, problemi > 0, accesi.minOfOrNull { it.tipo })
+  }
+
+/** I nomi di quello che cambia una scena: "Luce TV, Albero". */
+fun Casa.descrizione(scena: Scena): String = coinvolti(scena).joinToString(", ") { it.nome }.ifEmpty { "Scena" }
+
+fun Casa.coinvolti(scena: Scena): List<Dispositivo> = dispositivi.filter { it.id in scena.entita }
+
 private val CONDIZIONI =
   mapOf(
     "clear-night" to "Sereno",
@@ -459,7 +499,7 @@ private val CONDIZIONI =
     "windy-variant" to "Vento",
   )
 
-fun Meteo.descrizione() = listOfNotNull(CONDIZIONI[condizione], gradi?.let { "$it°" }).joinToString(" · ")
+fun Meteo.descrizione(): String = CONDIZIONI[condizione].orEmpty()
 
 /** Servizio da chiamare quando si tocca il dispositivo. */
 fun Dispositivo.comando(): Pair<String, String> =
