@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -44,6 +46,7 @@ import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Funzione
 import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.Ron1nos
+import space.ron1n.home.casa.Tipo
 import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.scaricamenti
 
@@ -54,10 +57,10 @@ private const val PASSO_VOLUME = 5
 fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modifier) {
   Scheda(modifier) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+      val (fondo, colore) = if (robot.raggiungibile) Colori.tondoSuVetro(Tipo.ROBOT) else Colori.rosso to Colori.suRosso
       Box(Modifier.size(44.dp), Alignment.Center) {
-        Box(Modifier.matchParentSize().clip(CircleShape).background(if (robot.raggiungibile) Colori.chiaro else Colori.rosso))
-        Image(painterResource(icona(robot)), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(Colori.suRosso))
-        if (comandi.inCorso(robot.id)) Caricamento(Colori.suRosso, Modifier.matchParentSize())
+        Icona(icona(robot), fondo, colore)
+        if (comandi.inCorso(robot.id)) Caricamento(colore, Modifier.matchParentSize())
       }
       Column(Modifier.weight(1f)) {
         BasicText(robot.nome, style = testo(18.sp, peso = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -71,7 +74,9 @@ fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modif
       if (robot.acceso) {
         Tondo(R.drawable.ic_pausa, "Metti in pausa", lato = 48.dp) { comandi.comanda(robot, "vacuum", "pause") }
       } else {
-        Tondo(R.drawable.ic_riprendi, "Pulisci", lato = 48.dp) { comandi.comanda(robot, "vacuum", "start") }
+        // Con due pulsanti la scritta non ci sta.
+        if (robot.stato == "docked" || robot.stato == "returning") Pillola(R.drawable.ic_riprendi, "Pulisci") { comandi.comanda(robot, "vacuum", "start") }
+        else Tondo(R.drawable.ic_riprendi, "Pulisci", lato = 48.dp) { comandi.comanda(robot, "vacuum", "start") }
       }
       if (robot.stato != "docked" && robot.stato != "returning") {
         Tondo(R.drawable.ic_casa, "Torna alla base", lato = 48.dp) { comandi.comanda(robot, "vacuum", "return_to_base") }
@@ -82,11 +87,11 @@ fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modif
 
 /** Cosa sta suonando o andando in onda, con i comandi che la fonte capisce (HOME-015). */
 @Composable
-fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String) -> ByteArray?) {
+fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier) {
   fun manda(servizio: String, dati: JsonObject? = null) =
     comandi.manda(lettore.nome, lettore.id, "media_player", servizio, dati)
 
-  Scheda {
+  Scheda(modifier) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
       Copertina(lettore.copertina, immagine)
       Column(Modifier.weight(1f)) {
@@ -129,8 +134,8 @@ fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String)
 
 /** Gioco, stato e trofei della PlayStation: solo da guardare, quindi non si tocca. */
 @Composable
-fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?) {
-  Scheda {
+fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier) {
+  Scheda(modifier) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
       Copertina(console.copertina, immagine, R.drawable.ic_console)
       Column(Modifier.weight(1f)) {
@@ -172,8 +177,8 @@ private val TROFEI = listOf("Platino", "Oro", "Argento", "Bronzo")
 
 /** Calorie del giorno, download e server da ron1nOS: solo da guardare. */
 @Composable
-fun WidgetRon1nos(dati: Ron1nos) {
-  Scheda {
+fun WidgetRon1nos(dati: Ron1nos, modifier: Modifier = Modifier) {
+  Scheda(modifier) {
     BasicText("ron1nOS", style = testo(18.sp, peso = FontWeight.SemiBold))
     if (dati.calorie != null) {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,13 +205,32 @@ private fun Voce(nome: String, valore: String) {
 @Composable
 fun Avanzamento(percento: Int, modifier: Modifier = Modifier) {
   Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Colori.vetroForte)) {
-    Box(Modifier.fillMaxWidth(percento.coerceIn(0, 100) / 100f).height(6.dp).background(Colori.chiaro))
+    Box(Modifier.fillMaxWidth(percento.coerceIn(0, 100) / 100f).height(6.dp).background(Colori.testo))
   }
 }
 
+/** Un pulsante basso con icona e scritta. */
 @Composable
-fun Scheda(modifier: Modifier = Modifier, contenuto: @Composable () -> Unit) {
-  Column(modifier.fillMaxWidth().vetro(28.dp).padding(16.dp), Arrangement.spacedBy(14.dp)) { contenuto() }
+private fun Pillola(@DrawableRes icona: Int, nome: String, onClick: () -> Unit) {
+  Row(
+    Modifier.toccabile(24.dp, nome, onClick = onClick).vetro(24.dp, Colori.vetroForte).height(48.dp).padding(horizontal = 16.dp),
+    Arrangement.spacedBy(8.dp),
+    Alignment.CenterVertically,
+  ) {
+    Image(painterResource(icona), null, Modifier.size(18.dp), colorFilter = ColorFilter.tint(Colori.testo))
+    BasicText(nome, style = testo(16.sp, peso = FontWeight.SemiBold))
+  }
+}
+
+/** La superficie di un widget. [scorre] serve dove l'altezza è fissa e il contenuto può essere più lungo. */
+@Composable
+fun Scheda(modifier: Modifier = Modifier, scorre: Boolean = false, contenuto: @Composable () -> Unit) {
+  Column(
+    modifier.fillMaxWidth().vetro(28.dp).then(if (scorre) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(16.dp),
+    Arrangement.spacedBy(14.dp),
+  ) {
+    contenuto()
+  }
 }
 
 private val copertine = LruCache<String, ImageBitmap>(12)

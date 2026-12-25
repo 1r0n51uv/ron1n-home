@@ -34,6 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import space.ron1n.home.Aggiornamento
+import space.ron1n.home.Impostazioni
+import space.ron1n.home.Principale
 import space.ron1n.home.R
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Consumo
@@ -43,6 +46,7 @@ import space.ron1n.home.casa.Rete
 import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.descrizione
+import space.ron1n.home.casa.oggi
 import space.ron1n.home.casa.riassunto
 import space.ron1n.home.casa.watt
 import space.ron1n.home.nuvio.StatoNuvio
@@ -50,11 +54,23 @@ import space.ron1n.home.nuvio.StatoNuvio
 private enum class Pagina(val nome: String, @DrawableRes val icona: Int) {
   CASA("Casa", R.drawable.ic_casa),
   STANZE("Stanze", R.drawable.ic_stanze),
+  WIDGET("Widget", R.drawable.ic_widget),
   CONSUMI("Consumi", R.drawable.ic_consumi),
   AUTOMAZIONI("Automazioni", R.drawable.ic_automazioni),
+  OPZIONI("Opzioni", R.drawable.ic_opzioni),
 }
 
-/** Menu a sinistra, pagina al centro e, su Casa, i widget a destra. */
+private val Principale.pagina
+  get() =
+    when (this) {
+      Principale.CASA -> Pagina.CASA
+      Principale.STANZE -> Pagina.STANZE
+      Principale.WIDGET -> Pagina.WIDGET
+    }
+
+private const val VUOTA = "VUOTA"
+
+/** Menu a sinistra e la pagina scelta a destra. */
 @Composable
 fun SchermataCasa(
   casa: Casa,
@@ -64,28 +80,58 @@ fun SchermataCasa(
   storico: suspend (List<Consumo>) -> Map<String, Storico>,
   nuvio: StatoNuvio?,
   azioniNuvio: AzioniNuvio?,
+  opzioni: Impostazioni,
+  aggiornamento: Aggiornamento,
+  azioniTablet: AzioniTablet,
   bloccata: Boolean,
-  onCambiaAccesso: () -> Unit,
   onBlocca: () -> Unit,
 ) {
   val comandi = rememberComandi(casa, chiama)
-  var pagina by remember { mutableStateOf(Pagina.CASA) }
+  val raccolta = rememberRaccolta(casa.consumi, rete == Rete.COLLEGATO, storico)
+  val minuto = adesso()
+  val oggi = remember(raccolta, minuto.hour) { raccolta.dati?.let { oggi(it.values, minuto.toInstant()) } }
+  var pagina by remember { mutableStateOf(opzioni.principale.pagina) }
   var stanza by remember { mutableStateOf<String?>(null) }
   // La luce aperta, per id: il pannello segue lo stato in tempo reale.
   var aperta by remember { mutableStateOf<String?>(null) }
   var nuvioAperto by remember { mutableStateOf(false) }
+  var modifica by remember { mutableStateOf(false) }
+  var aggiungi by remember { mutableStateOf(false) }
   // Bloccandosi torna alla prima pagina, senza pannelli aperti.
   LaunchedEffect(bloccata) {
     if (!bloccata) return@LaunchedEffect
-    pagina = Pagina.CASA
+    pagina = opzioni.principale.pagina
     aperta = null
     nuvioAperto = false
+    modifica = false
+    aggiungi = false
     comandi.daConfermare = null
   }
   val apri = { d: Dispositivo -> aperta = d.id }
+  val vaiAllaStanza = { s: String ->
+    stanza = s
+    pagina = Pagina.STANZE
+  }
+  // Finché non la si cambia, la griglia segue i dispositivi che ci sono.
+  val posti =
+    when (opzioni.griglia) {
+      "" -> predefinita(casa)
+      VUOTA -> emptyList()
+      else -> remember(opzioni.griglia) { leggiGriglia(opzioni.griglia) }
+    }
+  val salva = { nuovi: List<Posto> -> opzioni.griglia = nuovi.scrivi().ifEmpty { VUOTA } }
 
   Row(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(32.dp)) {
-    Menu(Pagina.entries.filter { it != Pagina.CONSUMI || casa.consumi.isNotEmpty() }, pagina, { pagina = it }, bloccata, onBlocca)
+    Menu(
+      Pagina.entries.filter { it != Pagina.CONSUMI || casa.consumi.isNotEmpty() },
+      pagina,
+      {
+        pagina = it
+        modifica = false
+      },
+      bloccata,
+      onBlocca,
+    )
     Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(20.dp)) {
       val stanzaOra = stanza?.takeIf { it in casa.stanze } ?: casa.stanze.firstOrNull()
       Testata(
@@ -93,25 +139,82 @@ fun SchermataCasa(
         when {
           rete == Rete.IN_CORSO -> "Mi collego"
           pagina == Pagina.STANZE && stanzaOra != null -> casa.riassunto(stanzaOra)
+          pagina == Pagina.WIDGET ->
+            if (modifica) "Trascina per spostare, dall'angolo per ridimensionare" else "Tieni premuto per spostare o ridimensionare"
           pagina == Pagina.AUTOMAZIONI ->
             if (casa.automazioni.isEmpty()) "" else "Tocca per avviarne una, l'interruttore la sospende"
           pagina == Pagina.CONSUMI && casa.consumi.isNotEmpty() -> "${watt(casa.consumi.sumOf { it.watt ?: 0.0 })} adesso, in tutto"
+          pagina == Pagina.OPZIONI -> "Valgono subito"
           else -> casa.riassunto()
         },
         comandi.avviso ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA },
         casa.meteo,
       ) {
-        if (rete == Rete.PERSA) Pulsante("Cambia accesso", onCambiaAccesso)
+        when {
+          rete == Rete.PERSA -> Pulsante("Cambia accesso", azioniTablet.cambiaAccesso)
+          pagina == Pagina.WIDGET && modifica -> {
+            Pulsante("Aggiungi", { aggiungi = true })
+            Pulsante("Fatto", { modifica = false })
+          }
+          pagina == Pagina.WIDGET -> Pulsante("Modifica", { modifica = true })
+          pagina != Pagina.OPZIONI && aggiornamento is Aggiornamento.Disponibile -> Pulsante("Aggiorna l'app", azioniTablet.installa)
+        }
       }
       when (pagina) {
-        Pagina.CASA -> PaginaCasa(casa, rete, comandi, immagine, apri, nuvio) { nuvioAperto = true }
-        Pagina.STANZE -> PaginaStanze(casa, stanzaOra, comandi, { stanza = it }, apri)
-        Pagina.CONSUMI -> PaginaConsumi(casa.consumi, storico)
-        Pagina.AUTOMAZIONI -> PaginaAutomazioni(casa.automazioni, comandi)
+        Pagina.CASA ->
+          PaginaCasa(
+            casa,
+            rete,
+            comandi,
+            immagine,
+            oggi,
+            raccolta.problema,
+            nuvio,
+            onRegola = apri,
+            onStanza = vaiAllaStanza,
+            onConsumi = { pagina = Pagina.CONSUMI },
+            onNuvio = { nuvioAperto = true },
+          )
+        Pagina.STANZE -> PaginaStanze(casa, stanzaOra, comandi) { stanza = it }
+        Pagina.WIDGET ->
+          PaginaWidget(posti, modifica, { modifica = it }, salva) { posto, misura ->
+            fun dispositivo() = casa.dispositivi.firstOrNull { it.id == posto.cosa }
+            when (posto.tipo) {
+              TipoWidget.ORA -> WidgetOra(misura)
+              TipoWidget.METEO -> WidgetMeteo(casa.meteo, misura)
+              TipoWidget.SCENE -> WidgetScene(casa.scene, { comandi.avvia(it, casa) }, { comandi.inCorso(it.id) }, misura, scorre = true)
+              TipoWidget.STANZE -> WidgetStanze(casa, vaiAllaStanza, misura, scorre = true)
+              TipoWidget.DISPOSITIVO ->
+                dispositivo()?.let { RiquadroDispositivo(it, comandi, apri, misura, lungo = false) } ?: Assente(posto, misura)
+              TipoWidget.ROBOT -> dispositivo()?.let { WidgetRobot(it, comandi, misura) } ?: Assente(posto, misura)
+              TipoWidget.CONSUMI -> WidgetConsumi(oggi, raccolta.problema, { pagina = Pagina.CONSUMI }, misura)
+              TipoWidget.AUTOMAZIONI -> WidgetAutomazioni(casa.automazioni, casa.sole, comandi, misura, scorre = true)
+              TipoWidget.LETTORE ->
+                casa.lettori.firstOrNull()?.let { WidgetLettore(it, comandi, immagine, misura) } ?: Scheda(misura) { Titolo("In riproduzione", "Niente per ora") }
+              TipoWidget.CONSOLE -> casa.console?.let { WidgetConsole(it, immagine, misura) } ?: Assente(posto, misura)
+              TipoWidget.NUVIO -> nuvio?.let { WidgetNuvio(it, immagine, { nuvioAperto = true }, misura, scorre = true) } ?: Assente(posto, misura)
+              TipoWidget.RON1NOS -> casa.ron1nos?.let { WidgetRon1nos(it, misura) } ?: Assente(posto, misura)
+            }
+          }
+        Pagina.CONSUMI -> PaginaConsumi(casa.consumi, raccolta)
+        Pagina.AUTOMAZIONI -> PaginaAutomazioni(casa.automazioni, casa.sole, comandi)
+        Pagina.OPZIONI -> PaginaOpzioni(opzioni, aggiornamento, azioniTablet)
       }
     }
   }
 
+  if (aggiungi) {
+    AggiungiWidget(
+      posti,
+      casa,
+      conNuvio = nuvio != null,
+      onAggiungi = { tipo, cosa ->
+        salva(posti.aggiungi(tipo, cosa))
+        aggiungi = false
+      },
+      onChiudi = { aggiungi = false },
+    )
+  }
   casa.dispositivi.firstOrNull { it.id == aperta && it.raggiungibile }?.let { luce ->
     PannelloLuce(
       luce,
@@ -138,6 +241,10 @@ fun SchermataCasa(
   if (nuvioAperto && nuvio != null && azioniNuvio != null) PannelloNuvio(nuvio, azioniNuvio) { nuvioAperto = false }
 }
 
+/** Il dispositivo o la fonte di questo widget non c'è più. */
+@Composable
+private fun Assente(posto: Posto, modifier: Modifier) = Scheda(modifier) { Titolo(posto.tipo.nome, "Non c'è più") }
+
 @Composable
 private fun Menu(pagine: List<Pagina>, scelta: Pagina, onPagina: (Pagina) -> Unit, bloccata: Boolean, onBlocca: () -> Unit) {
   Column(
@@ -146,8 +253,10 @@ private fun Menu(pagine: List<Pagina>, scelta: Pagina, onPagina: (Pagina) -> Uni
     Alignment.CenterHorizontally,
   ) {
     Sigillo(56.dp, Modifier.padding(vertical = 6.dp))
-    for (p in pagine) VoceMenu(p.icona, p.nome, p == scelta) { onPagina(p) }
-    Spacer(Modifier.weight(1f))
+    for (p in pagine) {
+      if (p == Pagina.OPZIONI) Spacer(Modifier.weight(1f))
+      VoceMenu(p.icona, p.nome, p == scelta) { onPagina(p) }
+    }
     VoceMenu(R.drawable.ic_blocca, if (bloccata) "Sblocca" else "Blocca", false, Colori.vetroForte, onBlocca)
   }
 }
@@ -160,13 +269,13 @@ private fun VoceMenu(
   fondo: Color = Color.Transparent,
   onClick: () -> Unit,
 ) {
-  val tinta = if (scelta) Colori.suRosso else Colori.chiaro
+  val tinta = if (scelta) Colori.suPieno else Colori.testo
   Column(
     Modifier.toccabile(24.dp, nome, onClick = onClick)
       .fillMaxWidth()
       .height(80.dp)
       .clip(RoundedCornerShape(24.dp))
-      .background(if (scelta) Colori.chiaro else fondo)
+      .background(if (scelta) Colori.pieno else fondo)
       .semantics { selected = scelta },
     Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     Alignment.CenterHorizontally,
@@ -186,7 +295,12 @@ private fun Testata(nome: String, sotto: String, problema: String?, meteo: Meteo
     azione()
     Column(horizontalAlignment = Alignment.End) {
       BasicText(oraAdesso(), style = numeri(36.sp))
-      if (meteo != null) BasicText(meteo.descrizione(), style = testo(17.sp, Colori.tenue))
+      if (meteo != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+          Image(painterResource(icona(meteo)), meteo.descrizione(), Modifier.size(22.dp), colorFilter = ColorFilter.tint(Colori.meteo))
+          BasicText(meteo.gradi?.let { "$it°" } ?: meteo.descrizione(), style = numeri(18.sp))
+        }
+      }
     }
   }
 }

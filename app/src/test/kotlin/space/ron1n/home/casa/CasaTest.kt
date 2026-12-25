@@ -313,7 +313,8 @@ class CasaTest {
       )
     assertEquals(listOf("Alba" to false, "Sera" to true), casa.automazioni.map { it.nome to it.attiva })
     assertFalse(casa.automazioni.first().raggiungibile)
-    assertEquals("Poco nuvoloso · 9°", casa.meteo!!.descrizione())
+    assertEquals("Poco nuvoloso", casa.meteo!!.descrizione())
+    assertEquals(9, casa.meteo!!.gradi)
   }
 
   @Test
@@ -324,5 +325,23 @@ class CasaTest {
     assertNull(normalizza(""))
     assertNull(normalizza("non un indirizzo"))
     assertTrue(normalizza("http://192.0.2.1:8123")!!.startsWith("http://"))
+  }
+
+  @Test
+  fun `la casa mostra quello che è acceso e i problemi, e riassume le stanze`() {
+    val casa = casa(applica(inizio, oggetto("""{"c":{"switch.tv":{"+":{"s":"unavailable"}}}}""")), registro)
+    assertEquals(listOf("light.lampada", "switch.tv"), casa.adesso().map { it.id })
+    assertEquals(
+      listOf(Riepilogo("Cucina", "1 luce", false, Tipo.LUCE), Riepilogo("Soggiorno", "TV non risponde", true, null)),
+      casa.riepiloghi(),
+    )
+  }
+
+  @Test
+  fun `una scena dice cosa cambia`() {
+    val dopo = applica(inizio, oggetto("""{"a":{"scene.via":{"s":"unknown","a":{"friendly_name":"Via","entity_id":["light.lampada","switch.tv"]}}}}"""))
+    val casa = casa(dopo, registro)
+    assertEquals("Lampada, TV", casa.descrizione(casa.scene.first { it.id == "scene.via" }))
+    assertEquals("Scena", casa.descrizione(casa.scene.first { it.id == "scene.esco" }))
   }
 }

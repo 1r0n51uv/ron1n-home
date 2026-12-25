@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-25
+
+- Pagine Casa e Stanze come nei bozzetti, griglia di widget da spostare e
+  ridimensionare, Opzioni, tema Vetro chiaro e scuro, scene e automazioni con
+  cosa fanno e quando partono, previsioni a ore, consumi di oggi, tablet dedicato
+  e aggiornamenti dal mini PC ([#5](https://github.com/1r0n51uv/ron1n-home/pull/5))
+
 ## 2026-12-24
 
 - Niente più schermata di blocco: la casa si vede sempre e, dopo 2 minuti senza

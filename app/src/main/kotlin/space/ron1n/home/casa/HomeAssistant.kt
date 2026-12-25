@@ -278,10 +278,34 @@ class HomeAssistant(private val accesso: Accesso) {
             val stream = synchronized(attese) { numero + 1 }
             chiedi("subscribe_entities") {}
             sessione = this@Sessione
+            val meteo = mutableSetOf<Int>()
+            var seguito: String? = null
+            var previsioni = Previsioni()
+            var configurazioni = emptyMap<String, JsonObject>()
             for ((id, evento) in eventi) {
-              if (id == stream) stati.value = applica(stati.value, evento)
-              else registro.value = leggiRegistro()
-              _casa.value = casa(stati.value, registro.value).ricordando(_casa.value)
+              when (id) {
+                stream -> {
+                  stati.value = applica(stati.value, evento)
+                  // Un'automazione modificata viene tolta e rimessa.
+                  if (evento.oggetto("a").orEmpty().keys.any { it.startsWith("automation.") }) {
+                    configurazioni = leggiAutomazioni(stati.value.keys)
+                  }
+                }
+                in meteo -> previsioni = previsioni.con(evento)
+                else -> registro.value = leggiRegistro()
+              }
+              val fonte = stati.value.keys.firstOrNull { it.startsWith("weather.") && it !in registro.value.nascoste }
+              if (fonte != null && fonte != seguito) {
+                seguito = fonte
+                previsioni = Previsioni()
+                meteo += seguiMeteo(fonte)
+              }
+              val nuova = casa(stati.value, registro.value).ricordando(_casa.value)
+              _casa.value =
+                nuova.copy(
+                  meteo = nuova.meteo?.con(previsioni),
+                  automazioni = nuova.automazioni.map { a -> configurazioni[a.id]?.let(a::con) ?: a },
+                )
               _rete.value = Rete.COLLEGATO
               collegato()
             }
@@ -311,6 +335,34 @@ class HomeAssistant(private val accesso: Accesso) {
         chiedi("config/device_registry/list") {}.elenco(),
         chiedi("config/entity_registry/list_for_display") {}["result"]!!.jsonObject,
       )
+
+    /** Le previsioni a ore e a giorni, se questa fonte le ha. */
+    private suspend fun seguiMeteo(id: String): List<Int> =
+      listOf("hourly", "daily").mapNotNull { tipo ->
+        try {
+          chiedi("weather/subscribe_forecast") {
+              put("forecast_type", tipo)
+              put("entity_id", id)
+            }["id"]
+            ?.jsonPrimitive
+            ?.int
+        } catch (_: ErroreCasa) {
+          null
+        }
+      }
+
+    /** Serve solo a dire quando partono: se una non si legge, si vede lo stesso. */
+    private suspend fun leggiAutomazioni(entita: Set<String>): Map<String, JsonObject> =
+      entita
+        .filter { it.startsWith("automation.") }
+        .mapNotNull { id ->
+          try {
+            chiedi("automation/config") { put("entity_id", id) }.oggetto("result")?.oggetto("config")?.let { id to it }
+          } catch (_: ErroreCasa) {
+            null
+          }
+        }
+        .toMap()
 
     private fun JsonObject.elenco(): JsonArray = get("result")!!.jsonArray
 

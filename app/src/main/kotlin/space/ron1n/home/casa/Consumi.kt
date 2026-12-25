@@ -73,6 +73,21 @@ internal fun giorni(punti: List<Punto>, oggi: LocalDate, zona: ZoneId): List<Gio
   return (GIORNI - 1 downTo 0).map { oggi.minusDays(it.toLong()) }.map { Giorno(it, (somme[it] ?: 0.0).coerceAtLeast(0.0)) }
 }
 
+/** Quanto si è consumato in tutto oggi, e in ognuna delle ultime ore: l'ultima è quella in corso. */
+data class Oggi(val kWh: Double, val ore: List<Double>)
+
+const val ORE = 12
+
+/** Le potenze sono medie di 5 minuti: sommate danno l'energia di ogni ora. */
+fun oggi(storico: Collection<Storico>, adesso: Instant): Oggi {
+  val inCorso = adesso.epochSecond / 3600
+  val perOra = storico.flatMap { it.watt }.groupBy { it.inizio / 3_600_000 }.mapValues { (_, p) -> p.sumOf { it.valore } * 5 / 60 / 1000 }
+  return Oggi(
+    storico.sumOf { it.giorni.lastOrNull()?.kWh ?: 0.0 },
+    (inCorso - ORE + 1..inCorso).map { perOra[it] ?: 0.0 },
+  )
+}
+
 /** Il primo valore tondo (1, 2 o 5 per una potenza di dieci) che contiene [massimo]. */
 fun scala(massimo: Double, minima: Double): Double {
   val m = maxOf(massimo, minima)
