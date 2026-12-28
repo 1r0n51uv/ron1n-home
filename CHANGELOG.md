@@ -5,6 +5,7 @@
 - Giochi del PC con le ore di ognuno, da c0n50le, nella pagina Casa e tra i
   widget. A console spente o irraggiungibili restano ultimo gioco, copertina,
   trofei e ore, anche dopo un riavvio del tablet
+  ([#6](https://github.com/1r0n51uv/ron1n-home/pull/6))
 
 ## 2026-12-25
 
