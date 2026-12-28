@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,6 +20,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -26,38 +30,60 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import space.ron1n.home.R
 
-/** Fondo nero con due bagliori rossi, uguale in tutte le schermate. */
+/** Lo sfondo del tema, uguale in tutte le schermate: tinta, bagliori e, in ron1n, i kanji appena visibili. */
 @Composable
 fun Fondo(contenuto: @Composable BoxScope.() -> Unit) {
+  val tema = Colori.tema
+  val kanji = painterResource(R.drawable.kanji)
   Box(
-    Modifier.fillMaxSize().background(Colori.fondo).drawBehind {
-      bagliore(Offset(size.width * 0.06f, 0f), size.width * 0.48f, 0.75f)
-      bagliore(Offset(size.width, size.height * 0.8f), size.width * 0.42f, 0.45f)
+    Modifier.fillMaxSize().background(tema.fondo).drawBehind {
+      for (b in tema.bagliori) bagliore(b)
+      if (tema.kanji) with(kanji) { draw(size, alpha = 0.022f) }
     },
     content = contenuto,
   )
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.bagliore(centro: Offset, raggio: Float, forza: Float) =
+private fun DrawScope.bagliore(b: Bagliore) {
+  val forza = b.colore.alpha
   drawRect(
     Brush.radialGradient(
-      0f to Colori.bagliore.copy(alpha = forza),
-      0.45f to Colori.bagliore.copy(alpha = forza * 0.42f),
-      0.75f to Colori.bagliore.copy(alpha = forza * 0.1f),
-      1f to Color.Transparent,
-      center = centro,
-      radius = raggio,
+      0f to b.colore,
+      0.45f to b.colore.copy(alpha = forza * 0.42f),
+      0.75f to b.colore.copy(alpha = forza * 0.1f),
+      1f to b.colore.copy(alpha = 0f),
+      center = Offset(size.width * b.x, size.height * b.y),
+      radius = size.width * b.raggio,
     ),
   )
+}
 
 @Composable
 fun Sigillo(lato: Dp, modifier: Modifier = Modifier) {
-  Image(painterResource(R.drawable.sigillo), contentDescription = "ron1n", modifier.size(lato))
+  val tinte = Colori.tema.sigillo
+  Image(
+    painterResource(R.drawable.sigillo),
+    contentDescription = "ron1n",
+    modifier.size(lato),
+    colorFilter = remember(tinte) { tinte?.let { (fondo, segno) -> ColorFilter.colorMatrix(neutro(fondo, segno)) } },
+  )
+}
+
+/** Il rosso del sigillo diventa [fondo] e il nero [segno]: il canale rosso, da 10 a 255, dice quanto c'è dell'uno e dell'altro. */
+private fun neutro(fondo: Color, segno: Color): ColorMatrix {
+  fun riga(verso: Float, da: Float) = ((verso - da) * 255f / 245f).let { listOf(it, 0f, 0f, 0f, da * 255f - it * 10f) }
+  return ColorMatrix(
+    (riga(fondo.red, segno.red) + riga(fondo.green, segno.green) + riga(fondo.blue, segno.blue) + listOf(0f, 0f, 0f, 1f, 0f))
+      .toFloatArray(),
+  )
 }
 
 fun Modifier.vetro(raggio: Dp = 28.dp, fondo: Color = Colori.vetro): Modifier {
   val forma = RoundedCornerShape(raggio)
-  return clip(forma).background(fondo).border(1.dp, Colori.bordo, forma)
+  val tema = Colori.tema
+  // Sulle superfici piene il riflesso non si vedrebbe.
+  val riflesso = if (tema.riflesso.alpha > 0f && fondo.alpha < 0.9f) Modifier.background(Brush.verticalGradient(0f to tema.riflesso, 0.5f to tema.riflesso.copy(alpha = 0f))) else Modifier
+  return clip(forma).background(fondo).then(riflesso).border(1.dp, Brush.linearGradient(tema.bordo), forma)
 }
 
 @Composable
@@ -72,7 +98,7 @@ fun Pulsante(etichetta: String, onClick: () -> Unit, modifier: Modifier = Modifi
   ) {
     BasicText(
       etichetta,
-      style = testo(20.sp, if (primario) Colori.suRosso else Colori.chiaro, FontWeight.SemiBold),
+      style = testo(20.sp, if (primario) Colori.suRosso else Colori.testo, FontWeight.SemiBold),
     )
   }
 }

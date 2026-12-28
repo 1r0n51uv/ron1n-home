@@ -28,19 +28,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.LocalDateTime
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.delay
 import space.ron1n.home.CIFRE_PIN
 
 private val ORA = DateTimeFormatter.ofPattern("HH:mm")
 
+/** Cambia una volta al minuto, così chi la mostra non si ridisegna ogni secondo. */
 @Composable
-private fun adesso(): LocalDateTime {
-  val ora by produceState(LocalDateTime.now()) {
+fun adesso(): ZonedDateTime {
+  fun minuto() = ZonedDateTime.now().truncatedTo(ChronoUnit.MINUTES)
+  val ora by produceState(minuto()) {
     while (true) {
       delay(1000)
-      value = LocalDateTime.now()
+      value = minuto()
     }
   }
   return ora
@@ -81,7 +84,7 @@ fun InserisciPin(titolo: String, aiuto: String, onPin: suspend (String) -> Strin
           Box(
             Modifier.size(22.dp)
               .clip(CircleShape)
-              .background(if (i < cifre.length) Colori.chiaro else Colori.vetro)
+              .background(if (i < cifre.length) Colori.testo else Colori.vetro)
               .border(2.dp, Colori.tenue, CircleShape),
           )
         }

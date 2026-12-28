@@ -44,34 +44,43 @@ private const val UN_GIORNO_MS = 24 * 60 * 60_000L
 private val ORA = DateTimeFormatter.ofPattern("HH:mm")
 private val GIORNO = DateTimeFormatter.ofPattern("EEE", Locale.ITALIAN)
 
+/** Lo storico di ogni presa, null finché non è arrivato, e l'ultimo problema. */
+data class Raccolta(val dati: Map<String, Storico>? = null, val problema: String? = null)
+
+/** Lo rilegge ogni 5 minuti, una volta sola per la pagina Consumi e per i widget. */
+@Composable
+fun rememberRaccolta(consumi: List<Consumo>, collegato: Boolean, storico: suspend (List<Consumo>) -> Map<String, Storico>): Raccolta {
+  var raccolta by remember { mutableStateOf(Raccolta()) }
+  // Solo quando cambiano le prese, non a ogni nuovo valore.
+  LaunchedEffect(consumi.map { it.potenza to it.energia }, collegato) {
+    while (collegato && consumi.isNotEmpty()) {
+      raccolta =
+        try {
+          Raccolta(storico(consumi))
+        } catch (e: ErroreCasa) {
+          raccolta.copy(problema = e.message)
+        }
+      delay(OGNI_MS)
+    }
+  }
+  return raccolta
+}
+
 /** Quanto consuma ogni presa che misura: potenza nelle ultime 24 ore o energia degli ultimi 7 giorni. */
 @Composable
-fun PaginaConsumi(consumi: List<Consumo>, storico: suspend (List<Consumo>) -> Map<String, Storico>) {
+fun PaginaConsumi(consumi: List<Consumo>, raccolta: Raccolta) {
   if (consumi.isEmpty()) {
     BasicText("Nessuna presa misura i consumi", style = testo(20.sp, Colori.tenue))
     return
   }
   var perGiorno by remember { mutableStateOf(false) }
-  var dati by remember { mutableStateOf<Map<String, Storico>?>(null) }
-  var problema by remember { mutableStateOf<String?>(null) }
-  // Solo quando cambiano le prese, non a ogni nuovo valore.
-  LaunchedEffect(consumi.map { it.potenza to it.energia }) {
-    while (true) {
-      try {
-        dati = storico(consumi)
-        problema = null
-      } catch (e: ErroreCasa) {
-        problema = e.message
-      }
-      delay(OGNI_MS)
-    }
-  }
+  val (dati, problema) = raccolta
 
   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
       Scelta("24 ore", !perGiorno) { perGiorno = false }
       Scelta("7 giorni", perGiorno) { perGiorno = true }
-      problema?.let { BasicText(it, style = testo(17.sp, Colori.rossoTesto)) }
+      if (problema != null) BasicText(problema, style = testo(17.sp, Colori.rossoTesto))
     }
     Griglia(consumi, 2) { c ->
       Scheda(Modifier.weight(1f)) {

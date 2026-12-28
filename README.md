@@ -10,6 +10,9 @@ reale. Al primo avvio chiede indirizzo, nome e password di un utente di Home
 Assistant non amministratore; conserva solo un token, che si revoca dal profilo
 di quell'utente.
 
+La schermata principale, il tema (ron1n o Vetro) e la luminosità di notte si
+scelgono in Opzioni; i widget si spostano tenendoli premuti.
+
 - Kotlin e Jetpack Compose, da Android 8 in su.
 - Bozzetti dei temi: [`docs/bozzetti`](docs/bozzetti/README.md).
 
@@ -35,6 +38,33 @@ collega dal tablet con un codice; nomi e locandine vengono da Cinemeta.
 
 Per far chiedere conferma prima di spegnere un dispositivo, per esempio la presa
 di un computer, dai alla sua entità in Home Assistant l'etichetta `conferma`.
+
+## Aggiornamenti
+
+L'app controlla ogni giorno la cartella `www/ron1n-casa` della configurazione di
+Home Assistant e, se c'è una versione più nuova, mostra un pulsante. Per
+pubblicarne una, dalla macchina che ha la chiave di firma:
+
+```sh
+scripts/pubblica.sh /percorso/della/configurazione/www
+```
+
+La cartella `www` è leggibile da tutta la rete di casa: ci va solo l'APK, che
+Android installa solo se è firmato con la stessa chiave. Home Assistant la
+serve se esisteva già al suo avvio.
+
+## Tablet dedicato
+
+In Opzioni, "Tablet dedicato" rende l'app la schermata iniziale: parte
+all'accensione e il tasto Home torna lì. Per impedire anche di uscirne, l'app
+va resa proprietaria del tablet, una volta sola e senza account configurati:
+
+```sh
+adb shell dpm set-device-owner space.ron1n.home/.Amministratore
+```
+
+Per tornare indietro si spegne l'opzione, che sta dietro il PIN; per togliere
+del tutto la proprietà serve il ripristino del tablet.
 
 ## Prove con Home Assistant
 

@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,11 +45,14 @@ import space.ron1n.home.nuvio.Nuvio
 import space.ron1n.home.nuvio.ServizioNuvio
 import space.ron1n.home.ui.AccessoCasa
 import space.ron1n.home.ui.AzioniNuvio
+import space.ron1n.home.ui.AzioniTablet
 import space.ron1n.home.ui.Chiama
+import space.ron1n.home.ui.Colori
 import space.ron1n.home.ui.Fondo
 import space.ron1n.home.ui.InserisciPin
 import space.ron1n.home.ui.SchermataCasa
 import space.ron1n.home.ui.Sfocata
+import space.ron1n.home.ui.adesso
 import space.ron1n.home.ui.toccabile
 
 private enum class Schermata {
@@ -65,7 +70,11 @@ class MainActivity : ComponentActivity() {
     enableEdgeToEdge()
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     val preferenze = getSharedPreferences("pannello", MODE_PRIVATE)
-    setContent { Pannello(preferenze, ultimoTocco) }
+    val opzioni = Impostazioni(preferenze)
+    // Prima di disegnare, così non si vede passare l'altro tema.
+    Colori.tema = tavolozza(opzioni.tema, opzioni.aspetto, eGiorno(null, LocalTime.now()))
+    setContent { Pannello(preferenze, opzioni, ultimoTocco) }
+    if (opzioni.dedicato) dedica(true)
   }
 
   override fun onUserInteraction() {
@@ -101,9 +110,14 @@ private var SharedPreferences.nuvio: AccessoNuvio?
   }
 
 private const val OGNI_QUANTO_NUVIO_MS = 5 * 60_000L
+private const val UN_ORA_MS = 60 * 60_000L
+private const val ORE_TRA_I_CONTROLLI = 24
+
+/** Quanto resta accesa di notte la luce dello schermo bloccato, da 0 a 1. */
+private const val LUCE_NOTTE = 0.04f
 
 @Composable
-private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
+private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultimoTocco: Long) {
   val pin = remember { ArchivioPin(preferenze) }
   var schermata by remember { mutableStateOf(Schermata.BLOCCATA) }
   val blocca = { schermata = Schermata.BLOCCATA }
@@ -118,6 +132,27 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
   val rete = ha?.rete?.collectAsState()?.value
   LaunchedEffect(ha) { ha?.collega() }
   LaunchedEffect(rete) { if (rete == Rete.REVOCATA) cambiaAccesso(null) }
+
+  val minuto = adesso()
+  val tema = tavolozza(opzioni.tema, opzioni.aspetto, eGiorno(casa.sole?.su, minuto.toLocalTime()))
+  LaunchedEffect(tema) { Colori.tema = tema }
+
+  val attivita = LocalActivity.current
+  val bassa = opzioni.notte && schermata == Schermata.BLOCCATA && eNotte(minuto.toLocalTime())
+  LaunchedEffect(bassa) {
+    attivita?.window?.run {
+      attributes = attributes.apply { screenBrightness = if (bassa) LUCE_NOTTE else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+    }
+  }
+
+  val aggiornamento by Aggiornamenti.stato.collectAsState()
+  LaunchedEffect(accesso?.indirizzo, rete == Rete.COLLEGATO) {
+    val indirizzo = accesso?.indirizzo ?: return@LaunchedEffect
+    while (rete == Rete.COLLEGATO) {
+      Aggiornamenti.controlla(indirizzo)
+      delay(ORE_TRA_I_CONTROLLI * UN_ORA_MS)
+    }
+  }
 
   // Senza indirizzo e chiave in local.properties Nuvio non c'è e non occupa spazio.
   val nuvio = remember {
@@ -140,6 +175,18 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
         )
       }
     }
+  val azioniTablet =
+    AzioniTablet(
+      proprietaria = remember { attivita?.proprietaria() == true },
+      dedica = { attivo ->
+        opzioni.dedicato = attivo
+        attivita?.dedica(attivo)
+        if (attivo && attivita?.proprietaria() == false) attivita.scegliSchermataIniziale()
+      },
+      controlla = { accesso?.let { ambito.launch { Aggiornamenti.controlla(it.indirizzo) } } },
+      installa = { accesso?.let { a -> attivita?.let { ambito.launch { Aggiornamenti.installa(it, a.indirizzo) } } } },
+      cambiaAccesso = { cambiaAccesso(null) },
+    )
   LaunchedEffect(nuvio) {
     while (nuvio != null) {
       nuvio.aggiorna()
@@ -178,8 +225,10 @@ private fun Pannello(preferenze: SharedPreferences, ultimoTocco: Long) {
         storico = ha::storico,
         nuvio = statoNuvio,
         azioniNuvio = azioniNuvio,
+        opzioni = opzioni,
+        aggiornamento = aggiornamento,
+        azioniTablet = azioniTablet,
         bloccata = schermata != Schermata.CASA,
-        onCambiaAccesso = { cambiaAccesso(null) },
         onBlocca = blocca,
       )
     }

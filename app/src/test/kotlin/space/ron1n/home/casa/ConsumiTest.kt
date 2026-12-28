@@ -65,4 +65,16 @@ class ConsumiTest {
     assertEquals(listOf("0 W", "3,5 W", "1800 W"), listOf(0.0, 3.5, 1800.0).map(::watt))
     assertEquals("0,42 kWh", kWh(0.418))
   }
+
+  @Test
+  fun `le ultime ore sommano tutte le prese`() {
+    val adesso = java.time.Instant.parse("2026-12-25T12:30:00Z")
+    fun punti(ora: String, watt: Double) = (0 until 12).map { Punto(java.time.Instant.parse(ora).toEpochMilli() + it * 300_000, watt) }
+    val giorni = listOf(Giorno(java.time.LocalDate.of(2026, 12, 25), 1.5))
+    val oggi = oggi(listOf(Storico(punti("2026-12-25T11:00:00Z", 100.0), giorni), Storico(punti("2026-12-25T11:00:00Z", 50.0), giorni)), adesso)
+    assertEquals(3.0, oggi.kWh, 1e-9)
+    assertEquals(ORE, oggi.ore.size)
+    assertEquals(0.15, oggi.ore[ORE - 2], 1e-9)
+    assertEquals(0.0, oggi.ore.last(), 1e-9)
+  }
 }

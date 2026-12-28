@@ -23,8 +23,8 @@ class AzioniNuvio(val collega: () -> Unit, val annulla: () -> Unit, val scegli: 
 
 /** "Continua a guardare" di Nuvio (HOME-015). Toccandolo si apre il collegamento all'account. */
 @Composable
-fun WidgetNuvio(stato: StatoNuvio, immagine: suspend (String) -> ByteArray?, onApri: () -> Unit) {
-  Scheda(Modifier.toccabile(28.dp, "Nuvio", onClick = onApri)) {
+fun WidgetNuvio(stato: StatoNuvio, immagine: suspend (String) -> ByteArray?, onApri: () -> Unit, modifier: Modifier = Modifier, scorre: Boolean = false) {
+  Scheda(modifier.toccabile(28.dp, "Nuvio", onClick = onApri), scorre) {
     val titoli = (stato as? StatoNuvio.Collegato)?.titoli
     Column {
       BasicText(if (titoli == null) "Nuvio" else "Continua a guardare", style = testo(18.sp, peso = FontWeight.SemiBold))
