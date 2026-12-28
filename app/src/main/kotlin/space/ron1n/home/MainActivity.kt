@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,8 +40,11 @@ import space.ron1n.home.casa.Accesso
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.ErroreCasa
 import space.ron1n.home.casa.HomeAssistant
+import space.ron1n.home.casa.Immagini
 import space.ron1n.home.casa.Rete
 import space.ron1n.home.casa.entra
+import space.ron1n.home.casa.leggiRicordo
+import space.ron1n.home.casa.scriviRicordo
 import space.ron1n.home.nuvio.AccessoNuvio
 import space.ron1n.home.nuvio.Nuvio
 import space.ron1n.home.nuvio.ServizioNuvio
@@ -127,7 +132,12 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
     preferenze.accesso = nuovo
     accesso = nuovo
   }
-  val ha = remember(accesso) { accesso?.let(::HomeAssistant) }
+  val ha = remember(accesso) { accesso?.let { a ->
+      HomeAssistant(a, leggiRicordo(preferenze.getString("ricordo", null))) { preferenze.edit { putString("ricordo", it.scriviRicordo()) } }
+    }
+  }
+  val contesto = LocalContext.current
+  val immagini = remember { Immagini(File(contesto.noBackupFilesDir, "immagini")) }
   val casa = ha?.casa?.collectAsState()?.value ?: Casa()
   val rete = ha?.rete?.collectAsState()?.value
   LaunchedEffect(ha) { ha?.collega() }
@@ -221,7 +231,7 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
         casa,
         rete,
         chiama = chiama,
-        immagine = ha::immagine,
+        immagine = { percorso -> immagini.leggi(percorso, ha::immagine) },
         storico = ha::storico,
         nuvio = statoNuvio,
         azioniNuvio = azioniNuvio,

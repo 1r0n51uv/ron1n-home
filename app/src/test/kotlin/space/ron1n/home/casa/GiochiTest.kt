@@ -1,0 +1,112 @@
+package space.ron1n.home.casa
+
+import java.io.File
+import java.nio.file.Files
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GiochiTest {
+  private fun con(stati: String) = casa(applica(emptyMap(), Json.parseToJsonElement("""{"a":{$stati}}""").jsonObject), Registro())
+
+  private val inGioco =
+    con(
+      """"sensor.console_pc":{"s":"in_gioco","a":{"minuti_totali":815,"giochi":[
+      {"titolo":"Uno","minuti":215,"ultima":"2026-12-28T10:00:00Z","copertina":"https://esempio.it/uno.jpg"},
+      {"titolo":"Due","minuti":600,"ultima":null,"copertina":"http://192.0.2.1/due.jpg"},{"minuti":3}]}}""",
+    )
+
+  private val accesa = Console("PS5", "playing", "Gioco", "https://esempio.it/g.png", 10, 25, listOf(1, 2, 3, 4))
+  private val spenta = Console("PS5", "off", null, null, null, null, emptyList())
+  private val muta = spenta.copy(stato = "unavailable")
+
+  @Test
+  fun `i giochi del PC con le ore`() {
+    val pc = inGioco.pc!!
+    assertTrue(pc.inGioco)
+    assertEquals("In gioco · 3,5 h", pc.descrizione())
+    assertEquals(815, pc.minutiTotali)
+    assertEquals(GiocoPc("Uno", 215, Instant.parse("2026-12-28T10:00:00Z"), "https://esempio.it/uno.jpg"), pc.giochi[0])
+    assertEquals(GiocoPc("Due", 600, null, null), pc.giochi[1])
+    assertEquals(2, pc.giochi.size)
+    assertNull(con("").pc)
+    assertNull(con(""""sensor.console_pc":{"s":"unknown","a":{}}""").pc)
+  }
+
+  @Test
+  fun `le ore si arrotondano per difetto`() {
+    assertEquals(
+      listOf(null, "1 min", "59 min", "1 h", "1,9 h", "9,9 h", "10 h", "120 h"),
+      listOf(0, 1, 59, 60, 119, 599, 600, 7200).map(::ore),
+    )
+  }
+
+  @Test
+  fun `a PC spento o muto restano giochi, ore e copertine`() {
+    val spento = con(""""sensor.console_pc":{"s":"spenta","a":{}}""").ricordando(inGioco).pc!!
+    assertEquals(inGioco.pc!!.giochi, spento.giochi)
+    assertEquals("Spento · 3,5 h", spento.descrizione())
+    val muto = con(""""sensor.console_pc":{"s":"unavailable","a":{}}""").ricordando(inGioco).pc!!
+    assertEquals(inGioco.pc!!.giochi, muto.giochi)
+    assertFalse(muto.inGioco)
+  }
+
+  @Test
+  fun `a PlayStation spenta o muta restano l'ultimo gioco, la copertina e i trofei`() {
+    val prima = Casa(console = accesa).ricordando(Casa())
+    for (dopo in listOf(spenta, muta)) {
+      val c = Casa(console = dopo).ricordando(prima).console!!
+      assertNull(c.gioco)
+      assertEquals(UltimoGioco("Gioco", "https://esempio.it/g.png"), c.ultimo)
+      assertEquals(listOf(1, 2, 3, 4), c.trofei)
+      assertEquals(10, c.livello)
+      assertEquals(dopo.stato, c.stato)
+    }
+    // Muta dopo essere stata spenta: è ancora spenta.
+    val eraSpenta = Casa(console = spenta).ricordando(prima)
+    assertEquals("off", Casa(console = muta).ricordando(eraSpenta).console!!.stato)
+    // Un altro gioco senza copertina non prende quella di prima.
+    val altro = Casa(console = accesa.copy(gioco = "Altro", copertina = null)).ricordando(prima).console!!
+    assertEquals(UltimoGioco("Altro", null), altro.ultimo)
+  }
+
+  @Test
+  fun `il ricordo sopravvive al riavvio`() {
+    val prima = Casa(console = accesa, pc = inGioco.pc).ricordando(Casa())
+    val dopo = leggiRicordo(prima.scriviRicordo())
+    assertEquals(prima.console!!.ultimo, dopo.console!!.ultimo)
+    assertEquals(prima.console.trofei, dopo.console.trofei)
+    assertEquals("Stato non disponibile", dopo.console.descrizione())
+    assertEquals(prima.pc!!.copy(stato = "spenta"), dopo.pc)
+    assertEquals(Casa(), leggiRicordo(null))
+    assertEquals(Casa(), leggiRicordo("rotto"))
+    val senza = leggiRicordo(Casa(console = spenta).scriviRicordo()).console!!
+    assertNull(senza.ultimo)
+    assertNull(senza.livello)
+  }
+
+  @Test
+  fun `le copertine pubbliche restano sul tablet, le altre no`() = runBlocking {
+    val cartella: File = Files.createTempDirectory("immagini").toFile()
+    val immagini = Immagini(cartella, massimo = 2)
+    var scaricate = 0
+    val scarica: suspend (String) -> ByteArray? = { scaricate++; byteArrayOf(1, 2) }
+    assertNull(immagini.leggi("https://esempio.it/a") { null })
+    repeat(2) { assertArrayEquals(byteArrayOf(1, 2), immagini.leggi("https://esempio.it/a", scarica)) }
+    assertEquals(1, scaricate)
+    assertArrayEquals(byteArrayOf(1, 2), immagini.leggi("https://esempio.it/a") { null })
+    repeat(2) { immagini.leggi("/api/image_proxy/x?token=1", scarica) }
+    assertEquals(3, scaricate)
+    for (n in 1..4) immagini.leggi("https://esempio.it/$n", scarica)
+    assertEquals(2, cartella.listFiles()!!.size)
+    cartella.deleteRecursively()
+    Unit
+  }
+}

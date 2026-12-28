@@ -42,12 +42,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import space.ron1n.home.R
 import space.ron1n.home.casa.Console
+import space.ron1n.home.casa.ConsolePc
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Funzione
 import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.Ron1nos
 import space.ron1n.home.casa.Tipo
 import space.ron1n.home.casa.descrizione
+import space.ron1n.home.casa.ore
 import space.ron1n.home.casa.scaricamenti
 
 private const val PASSO_VOLUME = 5
@@ -132,18 +134,42 @@ fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String)
   }
 }
 
-/** Gioco, stato e trofei della PlayStation: solo da guardare, quindi non si tocca. */
+/** I giochi del PC con le ore di ognuno: quello in corso o l'ultimo in grande, poi i precedenti. Solo da guardare. */
+@Composable
+fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false) {
+  Scheda(modifier, scorre) {
+    val primo = pc.giochi.firstOrNull()
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+      Copertina(primo?.copertina, immagine, R.drawable.ic_console)
+      Column(Modifier.weight(1f)) {
+        if (primo != null) BasicText("PC", style = testo(14.sp, Colori.tenue))
+        BasicText(primo?.titolo ?: "PC", style = testo(18.sp, peso = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(pc.descrizione(), style = testo(15.sp, Colori.tenue))
+      }
+    }
+    for (g in pc.giochi.drop(1).take(3)) {
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Copertina(g.copertina, immagine, R.drawable.ic_console, larga = 36.dp, alta = 48.dp)
+        BasicText(g.titolo, Modifier.weight(1f), style = testo(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ore(g.minuti)?.let { BasicText(it, style = numeri(15.sp)) }
+      }
+    }
+  }
+}
+
+/** Gioco, stato e trofei della PlayStation, anche da spenta: solo da guardare, quindi non si tocca. */
 @Composable
 fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier) {
   Scheda(modifier) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-      Copertina(console.copertina, immagine, R.drawable.ic_console)
+      Copertina(console.ultimo?.copertina ?: console.copertina, immagine, R.drawable.ic_console)
+      val gioco = console.gioco ?: console.ultimo?.titolo
       Column(Modifier.weight(1f)) {
-        if (console.gioco != null) {
+        if (gioco != null) {
           BasicText(console.nome, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         BasicText(
-          console.gioco ?: console.nome,
+          gioco ?: console.nome,
           style = testo(18.sp, peso = FontWeight.SemiBold),
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
@@ -241,17 +267,18 @@ fun Copertina(
   immagine: suspend (String) -> ByteArray?,
   @DrawableRes senza: Int = R.drawable.ic_riprendi,
   larga: Dp = 72.dp,
+  alta: Dp = 72.dp,
 ) {
   val disegno by
     produceState(percorso?.let { copertine[it] }, percorso) {
       value = percorso?.let { copertine[it] ?: carica(it, immagine) }
     }
-  Box(Modifier.size(larga, 72.dp).clip(RoundedCornerShape(if (larga < 72.dp) 10.dp else 16.dp)).background(Colori.vetroForte), Alignment.Center) {
+  Box(Modifier.size(larga, alta).clip(RoundedCornerShape(if (larga < 72.dp) 10.dp else 16.dp)).background(Colori.vetroForte), Alignment.Center) {
     val ora = disegno
     if (ora != null) {
       Image(ora, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
     } else {
-      Image(painterResource(senza), null, Modifier.size(28.dp), colorFilter = ColorFilter.tint(Colori.tenue))
+      Image(painterResource(senza), null, Modifier.size(if (larga < 48.dp) 20.dp else 28.dp), colorFilter = ColorFilter.tint(Colori.tenue))
     }
   }
 }

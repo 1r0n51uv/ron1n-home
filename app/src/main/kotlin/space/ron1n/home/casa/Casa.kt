@@ -116,6 +116,8 @@ data class Console(
   val progresso: Int?,
   /** Platino, oro, argento e bronzo. */
   val trofei: List<Int>,
+  /** Quello di adesso o, a console spenta, l'ultimo visto. */
+  val ultimo: UltimoGioco? = null,
 ) {
   val raggiungibile
     get() = stato !in ASSENTI
@@ -139,6 +141,7 @@ data class Casa(
   val dispositivi: List<Dispositivo> = emptyList(),
   val lettori: List<Lettore> = emptyList(),
   val console: Console? = null,
+  val pc: ConsolePc? = null,
   val ron1nos: Ron1nos? = null,
   val consumi: List<Consumo> = emptyList(),
   val automazioni: List<Automazione> = emptyList(),
@@ -263,6 +266,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
     visibili.filterKeys { it.startsWith("media_player.") && it !in registro.console }.mapNotNull { (id, e) -> lettore(id, nome(id, e), e) }
       .sortedWith(compareBy({ !it.suona }, { it.nome })),
     console(visibili, registro),
+    consolePc(entita),
     ron1nos(entita),
     consumi,
     visibili
@@ -349,15 +353,6 @@ fun Console.descrizione(): String =
     stato != "off" -> "Accesa"
     else -> "Spenta o a riposo"
   }
-
-/**
- * PlayStation Network spesso non risponde per decine di minuti: intanto restano
- * i valori di [prima], tranne un gioco, che potrebbe essere finito.
- */
-fun Casa.ricordando(prima: Casa): Casa {
-  val nota = prima.console?.takeIf { it.gioco == null } ?: return this
-  return if (console?.raggiungibile == false) copy(console = nota) else this
-}
 
 private val MODI_COLORE = setOf("hs", "xy", "rgb", "rgbw", "rgbww")
 

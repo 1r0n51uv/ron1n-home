@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-28
+
+- Giochi del PC con le ore di ognuno, da c0n50le, nella pagina Casa e tra i
+  widget. A console spente o irraggiungibili restano ultimo gioco, copertina,
+  trofei e ore, anche dopo un riavvio del tablet
+
 ## 2026-12-25
 
 - Pagine Casa e Stanze come nei bozzetti, griglia di widget da spostare e

@@ -17,6 +17,7 @@ enum class TipoWidget(val nome: String, val larga: Int, val alta: Int, val minLa
   AUTOMAZIONI("Automazioni", 2, 2),
   LETTORE("In riproduzione", 2, 2),
   CONSOLE("PlayStation", 2, 2),
+  PC("Giochi del PC", 2, 3, minAlta = 1),
   NUVIO("Continua a guardare", 2, 3, minAlta = 2),
   RON1NOS("ron1nOS", 2, 3, minAlta = 2),
 }
