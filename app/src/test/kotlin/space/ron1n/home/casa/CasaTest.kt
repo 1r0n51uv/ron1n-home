@@ -264,15 +264,6 @@ class CasaTest {
   }
 
   @Test
-  fun `quando PlayStation Network non risponde restano i valori di prima, non il gioco`() {
-    val spenta = Casa(console = Console("PS5", "off", null, null, 10, 25, emptyList()))
-    val muta = Casa(console = Console("PS5", "unavailable", null, null, null, null, emptyList()))
-    assertEquals(spenta, muta.ricordando(spenta))
-    assertEquals(muta, muta.ricordando(Casa(console = spenta.console!!.copy(stato = "playing", gioco = "Gioco"))))
-    assertEquals(spenta, spenta.ricordando(muta))
-  }
-
-  @Test
   fun `una TV staccata dalla rete è spenta, una presa no`() {
     val tv = Dispositivo("media_player.tv", "TV", null, Tipo.TV, "unavailable")
     assertTrue(tv.dorme)

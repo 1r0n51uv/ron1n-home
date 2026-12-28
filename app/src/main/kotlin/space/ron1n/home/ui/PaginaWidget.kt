@@ -260,6 +260,7 @@ fun AggiungiWidget(posti: List<Posto>, casa: Casa, conNuvio: Boolean, onAggiungi
         TipoWidget.DISPOSITIVO -> casa.dispositivi.filter { it.tipo != Tipo.ROBOT }.map { Triple(t, it.id, it.nome) }
         TipoWidget.ROBOT -> casa.dispositivi.filter { it.tipo == Tipo.ROBOT }.map { Triple(t, it.id, it.nome) }
         TipoWidget.CONSOLE -> if (casa.console != null) listOf(Triple(t, null, t.nome)) else emptyList()
+        TipoWidget.PC -> if (casa.pc != null) listOf(Triple(t, null, t.nome)) else emptyList()
         TipoWidget.RON1NOS -> if (casa.ron1nos != null) listOf(Triple(t, null, t.nome)) else emptyList()
         TipoWidget.NUVIO -> if (conNuvio) listOf(Triple(t, null, t.nome)) else emptyList()
         else -> listOf(Triple(t, null, t.nome))

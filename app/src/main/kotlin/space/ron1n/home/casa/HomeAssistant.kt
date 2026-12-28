@@ -136,9 +136,9 @@ suspend fun entra(indirizzo: String, nome: String, password: String): Accesso {
 }
 
 /** Il collegamento in tempo reale con Home Assistant: si riapre da solo quando cade (HOME-007). */
-class HomeAssistant(private val accesso: Accesso) {
+class HomeAssistant(private val accesso: Accesso, private var ricordo: Casa = Casa(), private val ricorda: (Casa) -> Unit = {}) {
   private val _rete = MutableStateFlow(Rete.IN_CORSO)
-  private val _casa = MutableStateFlow(Casa())
+  private val _casa = MutableStateFlow(ricordo)
   val rete: StateFlow<Rete> = _rete.asStateFlow()
   val casa: StateFlow<Casa> = _casa.asStateFlow()
 
@@ -300,7 +300,12 @@ class HomeAssistant(private val accesso: Accesso) {
                 previsioni = Previsioni()
                 meteo += seguiMeteo(fonte)
               }
-              val nuova = casa(stati.value, registro.value).ricordando(_casa.value)
+              val nuova = casa(stati.value, registro.value).ricordando(ricordo)
+              val daRicordare = Casa(console = nuova.console ?: ricordo.console, pc = nuova.pc)
+              if (daRicordare != ricordo) {
+                ricordo = daRicordare
+                ricorda(daRicordare)
+              }
               _casa.value =
                 nuova.copy(
                   meteo = nuova.meteo?.con(previsioni),

@@ -100,11 +100,13 @@ fun PaginaCasa(
       Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
         for (l in casa.lettori) WidgetLettore(l, comandi, immagine)
         casa.console?.takeIf { it.gioco != null }?.let { WidgetConsole(it, immagine) }
+        casa.pc?.takeIf { it.inGioco }?.let { WidgetPc(it, immagine) }
         for (r in casa.dispositivi.filter { it.tipo == Tipo.ROBOT }) WidgetRobot(r, comandi)
         if (casa.consumi.isNotEmpty()) WidgetConsumi(oggi, problemaConsumi, onConsumi)
         if (casa.automazioni.isNotEmpty()) WidgetAutomazioni(casa.automazioni, casa.sole, comandi)
         if (nuvio != null) WidgetNuvio(nuvio, immagine, onNuvio)
         casa.console?.takeIf { it.gioco == null }?.let { WidgetConsole(it, immagine) }
+        casa.pc?.takeIf { !it.inGioco }?.let { WidgetPc(it, immagine) }
         casa.ron1nos?.let { WidgetRon1nos(it) }
       }
     }
