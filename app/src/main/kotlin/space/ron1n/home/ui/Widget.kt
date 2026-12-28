@@ -159,8 +159,8 @@ fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: 
 
 /** Gioco, stato e trofei della PlayStation, anche da spenta: solo da guardare, quindi non si tocca. */
 @Composable
-fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier) {
-  Scheda(modifier) {
+fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false) {
+  Scheda(modifier, scorre) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
       Copertina(console.ultimo?.copertina ?: console.copertina, immagine, R.drawable.ic_console)
       val gioco = console.gioco ?: console.ultimo?.titolo

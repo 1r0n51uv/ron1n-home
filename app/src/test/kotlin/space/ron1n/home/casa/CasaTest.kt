@@ -323,7 +323,7 @@ class CasaTest {
     val casa = casa(applica(inizio, oggetto("""{"c":{"switch.tv":{"+":{"s":"unavailable"}}}}""")), registro)
     assertEquals(listOf("light.lampada", "switch.tv"), casa.adesso().map { it.id })
     assertEquals(
-      listOf(Riepilogo("Cucina", "1 luce", false, Tipo.LUCE), Riepilogo("Soggiorno", "TV non risponde", true, null)),
+      listOf(Riepilogo("Cucina", "1 luce", false, Tipo.LUCE), Riepilogo("Soggiorno", "1 problema", true, null)),
       casa.riepiloghi(),
     )
   }

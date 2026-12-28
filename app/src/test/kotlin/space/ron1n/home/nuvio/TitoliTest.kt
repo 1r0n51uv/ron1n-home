@@ -50,6 +50,15 @@ class TitoliTest {
   }
 
   @Test
+  fun `i titoli senza nome lasciano il posto agli altri`() {
+    fun visione(id: String) = Visione(id, "movie", null, null, 1, 2)
+    val a = visione("altro:1") to null
+    val b = visione("tt1") to Scheda("B", null)
+    assertEquals(listOf("B"), daMostrare(listOf(a, b)).map { it.nome })
+    assertEquals(listOf("Film"), daMostrare(listOf(a)).map { it.nome })
+  }
+
+  @Test
   fun `codice, esito, sessione e profili`() {
     assertEquals(
       Codice("lungo", "AB-12", 5),

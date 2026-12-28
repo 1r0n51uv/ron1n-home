@@ -154,7 +154,7 @@ class Nuvio(private val servizio: ServizioNuvio, iniziale: AccessoNuvio?, privat
         )
       val nuovi = coroutineScope { inCorso.map { async { it to scheda(it) } }.awaitAll() }
       // Nel frattempo può essere stato scollegato.
-      if (accesso != null) _stato.value = StatoNuvio.Collegato(nuovi.map { (visione, scheda) -> titolo(visione, scheda) })
+      if (accesso != null) _stato.value = StatoNuvio.Collegato(daMostrare(nuovi))
     } catch (e: ErroreNuvio) {
       if (e.tokenRifiutato) {
         scollega()

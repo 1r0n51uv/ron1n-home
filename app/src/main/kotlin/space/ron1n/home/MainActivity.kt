@@ -244,7 +244,8 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
     }
   }
 
-  Fondo {
+  // Lo sfondo sta dentro, così si disegna una volta sola e si sfoca con il resto.
+  Box(Modifier.fillMaxSize()) {
     // La casa si vede sempre; da bloccata il primo tocco non comanda, chiede il PIN.
     Sfocata(attiva = schermata == Schermata.PIN, legge = schermata == Schermata.CASA) { Fondo { home() } }
     when (schermata) {

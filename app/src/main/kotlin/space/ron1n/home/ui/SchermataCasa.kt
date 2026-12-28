@@ -185,13 +185,14 @@ fun SchermataCasa(
               TipoWidget.SCENE -> WidgetScene(casa.scene, { comandi.avvia(it, casa) }, { comandi.inCorso(it.id) }, misura, scorre = true)
               TipoWidget.STANZE -> WidgetStanze(casa, vaiAllaStanza, misura, scorre = true)
               TipoWidget.DISPOSITIVO ->
-                dispositivo()?.let { RiquadroDispositivo(it, comandi, apri, misura, lungo = false) } ?: Assente(posto, misura)
+                // Largo una casella non ha posto per il pulsante che regola la luce: basta allargarlo.
+                dispositivo()?.let { RiquadroDispositivo(it, comandi, apri.takeIf { posto.larga > 1 }, misura, lungo = false) } ?: Assente(posto, misura)
               TipoWidget.ROBOT -> dispositivo()?.let { WidgetRobot(it, comandi, misura) } ?: Assente(posto, misura)
               TipoWidget.CONSUMI -> WidgetConsumi(oggi, raccolta.problema, { pagina = Pagina.CONSUMI }, misura)
               TipoWidget.AUTOMAZIONI -> WidgetAutomazioni(casa.automazioni, casa.sole, comandi, misura, scorre = true)
               TipoWidget.LETTORE ->
                 casa.lettori.firstOrNull()?.let { WidgetLettore(it, comandi, immagine, misura) } ?: Scheda(misura) { Titolo("In riproduzione", "Niente per ora") }
-              TipoWidget.CONSOLE -> casa.console?.let { WidgetConsole(it, immagine, misura) } ?: Assente(posto, misura)
+              TipoWidget.CONSOLE -> casa.console?.let { WidgetConsole(it, immagine, misura, scorre = true) } ?: Assente(posto, misura)
               TipoWidget.PC -> casa.pc?.let { WidgetPc(it, immagine, misura, scorre = true) } ?: Assente(posto, misura)
               TipoWidget.NUVIO -> nuvio?.let { WidgetNuvio(it, immagine, { nuvioAperto = true }, misura, scorre = true) } ?: Assente(posto, misura)
               TipoWidget.RON1NOS -> casa.ron1nos?.let { WidgetRon1nos(it, misura) } ?: Assente(posto, misura)
