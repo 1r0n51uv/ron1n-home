@@ -2,6 +2,9 @@
 
 ## 2026-12-28
 
+- Percentuali e watt sempre leggibili nei riquadri, logo con la katana, trofei
+  interi nel widget PlayStation, scatti trascinando i widget e tema Vetro più
+  fluido ([#7](https://github.com/1r0n51uv/ron1n-home/pull/7))
 - Giochi del PC con le ore di ognuno, da c0n50le, nella pagina Casa e tra i
   widget. A console spente o irraggiungibili restano ultimo gioco, copertina,
   trofei e ore, anche dopo un riavvio del tablet

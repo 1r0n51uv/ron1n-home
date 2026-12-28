@@ -426,7 +426,8 @@ fun Dispositivo.descrizione(): String {
       tipo == Tipo.ROBOT -> STATI_ROBOT[stato] ?: stato
       !acceso -> "Spenta"
       stato == "playing" -> "In riproduzione"
-      percento != null -> null
+      // Il numero dice già che è accesa, e nei riquadri lo spazio è poco.
+      percento != null || watt != null -> null
       else -> "Accesa"
     }
   return listOfNotNull(stanza, testo, percento?.takeIf { raggiungibile }?.let { "$it%" }, watt?.takeIf { acceso }?.let { "$it W" }).joinToString(" · ")
@@ -462,8 +463,7 @@ fun Casa.riepiloghi(): List<Riepilogo> =
     val accesi = qui.filter { it.acceso && it.tipo != Tipo.ROBOT }
     val testo =
       when {
-        problemi == 1 -> "${qui.first { it.problema }.nome} non risponde"
-        problemi > 1 -> "$problemi problemi"
+        problemi > 0 -> if (problemi == 1) "1 problema" else "$problemi problemi"
         accesi.isEmpty() -> "Tutto spento"
         else -> conta(accesi).joinToString(", ")
       }

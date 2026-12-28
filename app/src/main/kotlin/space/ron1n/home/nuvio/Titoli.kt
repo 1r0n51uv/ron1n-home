@@ -82,12 +82,17 @@ internal fun inCorso(risposta: JsonElement): List<Visione> =
     }
     .distinctBy { it.id }
     .filter { it.posizione > 0 && it.durata > 0 && it.posizione < it.durata * FINITO }
-    .take(MAX_TITOLI)
+    // Qualcuno in più: di certi titoli il catalogo non sa il nome.
+    .take(MAX_TITOLI * 2)
 
 internal fun scheda(risposta: JsonElement): Scheda? {
   val meta = (risposta as? JsonObject)?.oggetto("meta") ?: return null
   return Scheda(meta.pieno("name") ?: return null, meta.pieno("poster")?.takeIf { it.startsWith("https://") })
 }
+
+/** Un titolo senza nome non dice niente: compare solo se di nessuno si sa il nome, per esempio senza il catalogo. */
+internal fun daMostrare(visioni: List<Pair<Visione, Scheda?>>): List<Titolo> =
+  visioni.filter { it.second != null }.ifEmpty { visioni }.take(MAX_TITOLI).map { (v, s) -> titolo(v, s) }
 
 internal fun titolo(v: Visione, scheda: Scheda?): Titolo {
   val puntata = if (v.stagione != null && v.episodio != null) "S${v.stagione} E${v.episodio}" else null

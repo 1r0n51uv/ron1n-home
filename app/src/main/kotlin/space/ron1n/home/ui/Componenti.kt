@@ -16,16 +16,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import space.ron1n.home.R
@@ -36,9 +42,16 @@ fun Fondo(contenuto: @Composable BoxScope.() -> Unit) {
   val tema = Colori.tema
   val kanji = painterResource(R.drawable.kanji)
   Box(
-    Modifier.fillMaxSize().background(tema.fondo).drawBehind {
-      for (b in tema.bagliori) bagliore(b)
-      if (tema.kanji) with(kanji) { draw(size, alpha = 0.022f) }
+    // Disegnato una volta sola a metà misura: ricalcolare i bagliori a ogni fotogramma pesa sul tablet.
+    Modifier.fillMaxSize().drawWithCache {
+      val copia = ImageBitmap((size.width / 2).toInt().coerceAtLeast(1), (size.height / 2).toInt().coerceAtLeast(1))
+      val meta = Size(copia.width.toFloat(), copia.height.toFloat())
+      CanvasDrawScope().draw(this, layoutDirection, Canvas(copia), meta) {
+        drawRect(tema.fondo)
+        for (b in tema.bagliori) bagliore(b)
+        if (tema.kanji) with(kanji) { draw(meta, alpha = 0.022f) }
+      }
+      onDrawBehind { drawImage(copia, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Low) }
     },
     content = contenuto,
   )

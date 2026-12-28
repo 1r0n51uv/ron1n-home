@@ -207,7 +207,7 @@ fun PaginaAutomazioni(automazioni: List<Automazione>, sole: Sole?, comandi: Coma
 fun RiquadroDispositivo(
   d: Dispositivo,
   comandi: Comandi,
-  onRegola: (Dispositivo) -> Unit,
+  onRegola: ((Dispositivo) -> Unit)?,
   modifier: Modifier = Modifier,
   conStanza: Boolean = false,
   lungo: Boolean = true,
@@ -224,8 +224,9 @@ fun RiquadroDispositivo(
         else -> Aspetto.spento()
       },
     inCorso = comandi.inCorso(d.id),
-    onRegola = { onRegola(d) }.takeIf { d.regola != null && d.raggiungibile },
+    onRegola = onRegola?.let { { it(d) } }?.takeIf { d.regola != null && d.raggiungibile },
     lungo = lungo,
+    righe = 2,
     onClick = { comandi.tocca(d) },
   )
 }

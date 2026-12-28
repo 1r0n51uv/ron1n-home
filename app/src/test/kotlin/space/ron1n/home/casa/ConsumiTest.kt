@@ -34,7 +34,7 @@ class ConsumiTest {
     val casa = casa(entita, registro)
     assertEquals(listOf(Consumo("Scrivania", "Studio", "sensor.p", "sensor.e", 42.5)), casa.consumi)
     assertEquals("Scrivania", casa.dispositivi.single().nome)
-    assertEquals("Accesa · 43 W", casa.dispositivi.single().descrizione())
+    assertEquals("43 W", casa.dispositivi.single().descrizione())
   }
 
   @Test

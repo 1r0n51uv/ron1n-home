@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -212,7 +213,7 @@ private fun Casella(
               }
               // Uno scatto a ogni casella attraversata.
               val ora = IntOffset((mosso.x / passoOra.x).roundToInt(), (mosso.y / passoOra.y).roundToInt())
-              if (ora != casella) vista.vibra(HapticFeedbackConstants.CLOCK_TICK)
+              if (ora != casella) vista.vibra()
               casella = ora
               trascina(cosa, mosso)
             }
@@ -244,7 +245,7 @@ private fun Casella(
       if (modifica) {
         Box(Modifier.fillMaxSize().border(2.dp, Colori.tenue, RoundedCornerShape(28.dp)))
         Box(Modifier.align(Alignment.TopStart).padding(4.dp)) { Icona(R.drawable.ic_togli, Colori.rosso, Colori.suRosso, 36.dp) }
-        Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) { Icona(R.drawable.ic_misura, Colori.testo, Colori.fondo, 36.dp) }
+        Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) { Box(Modifier.border(2.dp, Colori.fondo, CircleShape)) { Icona(R.drawable.ic_misura, Colori.testo, Colori.fondo, 36.dp) } }
       }
     }
   }

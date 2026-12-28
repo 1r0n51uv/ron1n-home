@@ -82,6 +82,7 @@ fun Riquadro(
   onRegola: (() -> Unit)? = null,
   /** Falso dove tenere premuto serve già ad altro, come nella griglia. */
   lungo: Boolean = true,
+  righe: Int = 1,
   onClick: () -> Unit,
 ) {
   val a = aspetto ?: Aspetto.spento()
@@ -110,7 +111,7 @@ fun Riquadro(
       BasicText(
         sotto,
         style = testo(15.sp, a.testo.copy(alpha = 0.75f)),
-        maxLines = 1,
+        maxLines = righe,
         overflow = TextOverflow.Ellipsis,
       )
     }
