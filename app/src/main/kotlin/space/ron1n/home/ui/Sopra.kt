@@ -15,11 +15,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Un pannello sopra la schermata: lo chiudono Indietro e un tocco fuori. */
 @Composable
-fun Sopra(onChiudi: () -> Unit, contenuto: @Composable ColumnScope.() -> Unit) {
+fun Sopra(onChiudi: () -> Unit, larga: Dp = 600.dp, contenuto: @Composable ColumnScope.() -> Unit) {
   val vista = LocalView.current
   BackHandler(onBack = onChiudi)
 
@@ -33,7 +34,7 @@ fun Sopra(onChiudi: () -> Unit, contenuto: @Composable ColumnScope.() -> Unit) {
     Alignment.Center,
   ) {
     Column(
-      Modifier.width(600.dp)
+      Modifier.width(larga)
         // I tocchi tra un comando e l'altro non chiudono il pannello.
         .pointerInput(Unit) { detectTapGestures {} }
         .vetro(32.dp, Colori.sopra)

@@ -6,14 +6,11 @@ import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -49,11 +46,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import space.ron1n.home.R
-import space.ron1n.home.casa.Casa
-import space.ron1n.home.casa.Tipo
 
-private val SPAZIO = 16.dp
-private val RIGA = 92.dp
+internal val SPAZIO = 16.dp
+internal val RIGA = 92.dp
 private val MANIGLIA = 60.dp
 
 private enum class Presa {
@@ -132,7 +127,7 @@ fun PaginaBento(
   }
 }
 
-private fun lato(caselle: Int, una: Dp) = una * caselle + SPAZIO * (caselle - 1)
+internal fun lato(caselle: Int, una: Dp) = una * caselle + SPAZIO * (caselle - 1)
 
 private fun List<Posto>.muovi(t: Trascinato, passo: Offset): List<Posto> {
   val p = firstOrNull { it.chiave == t.chiave } ?: return this
@@ -252,32 +247,5 @@ private fun Casella(
         Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) { Box(Modifier.border(2.dp, Colori.fondo, CircleShape)) { Icona(R.drawable.ic_misura, Colori.testo, Colori.fondo, 36.dp) } }
       }
     }
-  }
-}
-
-/** Quello che si può ancora mettere nella griglia. */
-@Composable
-fun AggiungiCarta(posti: List<Posto>, casa: Casa, conNuvio: Boolean, onAggiungi: (TipoWidget, String?) -> Unit, onChiudi: () -> Unit) {
-  val presenti = posti.map { it.chiave }.toSet()
-  val possibili =
-    TipoWidget.entries.flatMap { t ->
-      when (t) {
-        TipoWidget.DISPOSITIVO -> casa.dispositivi.filter { it.tipo != Tipo.ROBOT }.map { Triple(t, it.id, it.nome) }
-        TipoWidget.ROBOT -> casa.dispositivi.filter { it.tipo == Tipo.ROBOT }.map { Triple(t, it.id, it.nome) }
-        TipoWidget.CONSOLE -> if (casa.console != null) listOf(Triple(t, null, t.nome)) else emptyList()
-        TipoWidget.PC -> if (casa.pc != null) listOf(Triple(t, null, t.nome)) else emptyList()
-        TipoWidget.RON1NOS -> if (casa.ron1nos != null) listOf(Triple(t, null, t.nome)) else emptyList()
-        TipoWidget.NUVIO -> if (conNuvio) listOf(Triple(t, null, t.nome)) else emptyList()
-        else -> listOf(Triple(t, null, t.nome))
-      }
-    }.filter { (t, cosa, _) -> "$t ${cosa.orEmpty()}" !in presenti }
-
-  Sopra(onChiudi) {
-    BasicText("Aggiungi un riquadro", style = titolo(26.sp))
-    if (possibili.isEmpty()) BasicText("Sono già tutti nella griglia", style = testo(17.sp, Colori.tenue))
-    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-      for ((t, cosa, nome) in possibili) Pulsante(nome, { onAggiungi(t, cosa) }, Modifier.fillMaxWidth())
-    }
-    Pulsante("Chiudi", onChiudi, Modifier.fillMaxWidth())
   }
 }
