@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Versione 0.12.1, con il gioco della PS5 letto dalla console
+  ([#16](https://github.com/1r0n51uv/ron1n-home/pull/16))
 - Il gioco della PS5 e la sua copertina arrivano dalla console stessa, anche con
   il profilo non in linea; PlayStation Network resta di riserva, e per livello e
   trofei. I watt della console non finiscono tra i consumi delle prese
