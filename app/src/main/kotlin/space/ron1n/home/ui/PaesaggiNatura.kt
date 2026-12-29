@@ -465,8 +465,10 @@ internal object Susuki : Paesaggio() {
       ronin(x, terreno, passo, verso > 0, 1.7f, alpha)
       if (lama) {
         val dopo = scatto >= 1f
-        val mano = Offset(x + verso * 24, terreno - 104)
-        drawLine(Colori.stella, mano, mano + if (dopo) Offset(verso * 84f, 42f) else Offset(verso * -40f, -88f), 4f, StrokeCap.Round)
+        // Alta davanti a sé prima del colpo, bassa dopo.
+        val mano = Offset(x + verso * 40, terreno - (if (dopo) 70 else 92))
+        drawLine(c.terre[3], Offset(x + verso * 14, terreno - 100), mano, 11f, StrokeCap.Round)
+        drawLine(Colori.stella, mano, mano + if (dopo) Offset(verso * 84f, 36f) else Offset(verso * 34f, -96f), 4f, StrokeCap.Round)
       }
     }
     if (g in SCATTO..SCATTO + 0.6f) {
