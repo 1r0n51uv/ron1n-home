@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,15 +49,16 @@ import space.ron1n.home.casa.Funzione
 import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.Ron1nos
 import space.ron1n.home.casa.Tipo
+import space.ron1n.home.casa.dati
 import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.ore
 import space.ron1n.home.casa.scaricamenti
 
 private const val PASSO_VOLUME = 5
 
-/** Avvia, pausa e torna alla base (HOME-006). */
+/** Avvia, pausa e torna alla base (HOME-006); [disteso] mette carica e pulsanti sotto. */
 @Composable
-fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modifier, superficie: Color = Colori.vetro) {
+fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modifier, superficie: Color = Colori.vetro, disteso: Boolean = false) {
   Scheda(modifier, superficie = superficie, verticale = Alignment.CenterVertically) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
       val (fondo, colore) = if (robot.raggiungibile) Colori.tondoSuVetro(Tipo.ROBOT) else Colori.rosso to Colori.suRosso
@@ -74,7 +74,7 @@ fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modif
           maxLines = 2,
         )
       }
-      if (!robot.raggiungibile) return@Row
+      if (!robot.raggiungibile || disteso) return@Row
       if (robot.acceso) {
         Tondo(R.drawable.ic_pausa, "Metti in pausa", lato = 48.dp) { comandi.comanda(robot, "vacuum", "pause") }
       } else {
@@ -86,18 +86,33 @@ fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modif
         Tondo(R.drawable.ic_casa, "Torna alla base", lato = 48.dp) { comandi.comanda(robot, "vacuum", "return_to_base") }
       }
     }
+    if (!disteso) return@Scheda
+    if (robot.percento != null) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Voce("Carica", "${robot.percento}%")
+        Avanzamento(robot.percento)
+      }
+    }
+    if (!robot.raggiungibile) return@Scheda
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+      if (robot.acceso) Pillola(R.drawable.ic_pausa, "Pausa") { comandi.comanda(robot, "vacuum", "pause") }
+      else Pillola(R.drawable.ic_riprendi, "Pulisci") { comandi.comanda(robot, "vacuum", "start") }
+      if (robot.stato != "docked" && robot.stato != "returning") Pillola(R.drawable.ic_casa, "Base") { comandi.comanda(robot, "vacuum", "return_to_base") }
+    }
   }
 }
 
 /** Cosa sta suonando o andando in onda, con i comandi che la fonte capisce (HOME-015). */
 @Composable
-fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier) {
+fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, lato: Dp = 72.dp) {
   fun manda(servizio: String, dati: JsonObject? = null) =
     comandi.manda(lettore.nome, lettore.id, "media_player", servizio, dati)
 
   Scheda(modifier) {
+    // Con la copertina grande le scritte vanno sotto.
+    if (lato > 100.dp) Copertina(lettore.copertina, immagine, larga = lato, alta = lato)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-      Copertina(lettore.copertina, immagine)
+      if (lato <= 100.dp) Copertina(lettore.copertina, immagine)
       Column(Modifier.weight(1f)) {
         BasicText(lettore.nome, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
         BasicText(
@@ -138,7 +153,7 @@ fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String)
 
 /** I giochi del PC con le ore di ognuno: quello in corso o l'ultimo in grande, poi i precedenti. Solo da guardare. */
 @Composable
-fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false) {
+fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false, altri: Int = 3) {
   Scheda(modifier, scorre) {
     val primo = pc.giochi.firstOrNull()
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -149,7 +164,7 @@ fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: 
         BasicText(pc.descrizione(), style = testo(15.sp, Colori.tenue))
       }
     }
-    for (g in pc.giochi.drop(1).take(3)) {
+    for (g in pc.giochi.drop(1).take(altri)) {
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Copertina(g.copertina, immagine, R.drawable.ic_console, larga = 36.dp, alta = 48.dp)
         BasicText(g.titolo, Modifier.weight(1f), style = testo(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -161,7 +176,7 @@ fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: 
 
 /** Gioco, stato e trofei della PlayStation, anche da spenta: solo da guardare, quindi non si tocca. */
 @Composable
-fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false) {
+fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false, trofei: Boolean = true) {
   Scheda(modifier, scorre) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
       Copertina(console.ultimo?.copertina ?: console.copertina, immagine, R.drawable.ic_console)
@@ -188,7 +203,7 @@ fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, mo
         console.progresso?.let { Avanzamento(it) }
       }
     }
-    if (console.trofei.size == TROFEI.size) {
+    if (trofei && console.trofei.size == TROFEI.size) {
       Row(Modifier.fillMaxWidth()) {
         for ((nome, quanti) in TROFEI.zip(console.trofei)) {
           Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -205,8 +220,8 @@ private val TROFEI = listOf("Platino", "Oro", "Argento", "Bronzo")
 
 /** Calorie del giorno, download e server da ron1nOS: solo da guardare. */
 @Composable
-fun WidgetRon1nos(dati: Ron1nos, modifier: Modifier = Modifier) {
-  Scheda(modifier) {
+fun WidgetRon1nos(dati: Ron1nos, modifier: Modifier = Modifier, scorre: Boolean = false) {
+  Scheda(modifier, scorre) {
     BasicText("ron1nOS", style = testo(18.sp, peso = FontWeight.SemiBold))
     if (dati.calorie != null) {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

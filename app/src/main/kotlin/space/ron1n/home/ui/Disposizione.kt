@@ -5,24 +5,25 @@ import space.ron1n.home.casa.Tipo
 
 const val COLONNE = 6
 
-/** I widget della griglia, con la misura con cui nascono e la più piccola che hanno senso avere. */
-enum class TipoWidget(val nome: String, val larga: Int, val alta: Int, val minLarga: Int = larga, val minAlta: Int = alta) {
+/** Le carte del Bentō, con la misura con cui nascono: da una casella in su, più sono grandi e più mostrano. */
+enum class TipoWidget(val nome: String, val larga: Int, val alta: Int) {
   ORA("Ora", 2, 2),
   METEO("Meteo", 2, 2),
   SCENE("Scene", 2, 2),
-  STANZE("Stanze", 2, 4, minAlta = 2),
+  STANZE("Stanze", 2, 3),
+  ACCESI("Acceso adesso", 2, 3),
   DISPOSITIVO("Dispositivo", 1, 1),
   ROBOT("Robot", 2, 1),
-  CONSUMI("Consumi oggi", 2, 2),
+  CONSUMI("Consumi", 2, 3),
   AUTOMAZIONI("Automazioni", 2, 2),
   LETTORE("In riproduzione", 2, 2),
-  CONSOLE("PlayStation", 2, 3, minAlta = 2),
-  PC("Giochi del PC", 2, 3, minAlta = 1),
-  NUVIO("Continua a guardare", 2, 3, minAlta = 2),
-  RON1NOS("ron1nOS", 2, 3, minAlta = 2),
+  CONSOLE("PlayStation", 2, 3),
+  PC("Giochi del PC", 2, 2),
+  NUVIO("Continua a guardare", 2, 2),
+  RON1NOS("ron1nOS", 2, 2),
 }
 
-/** Un widget e le caselle che occupa. [cosa] è l'entità, per dispositivi e robot. */
+/** Una carta e le caselle che occupa. [cosa] è l'entità, per dispositivi e robot. */
 data class Posto(val tipo: TipoWidget, val cosa: String?, val x: Int, val y: Int, val larga: Int, val alta: Int) {
   val chiave
     get() = "$tipo ${cosa.orEmpty()}"
@@ -34,15 +35,15 @@ data class Posto(val tipo: TipoWidget, val cosa: String?, val x: Int, val y: Int
 val List<Posto>.righe
   get() = maxOfOrNull { it.y + it.alta } ?: 0
 
-/** Sposta un widget: resta dove lo si lascia e chi c'era sotto scende. */
+/** Sposta una carta: resta dove la si lascia e chi c'era sotto scende. */
 fun List<Posto>.sposta(chiave: String, x: Int, y: Int): List<Posto> = cambia(chiave) {
   it.copy(x = x.coerceIn(0, COLONNE - it.larga), y = y.coerceAtLeast(0))
 }
 
 fun List<Posto>.ridimensiona(chiave: String, larga: Int, alta: Int): List<Posto> = cambia(chiave) {
   it.copy(
-    larga = larga.coerceIn(it.tipo.minLarga, COLONNE - it.x),
-    alta = alta.coerceIn(it.tipo.minAlta, ALTEZZA_MASSIMA),
+    larga = larga.coerceIn(1, COLONNE - it.x),
+    alta = alta.coerceIn(1, ALTEZZA_MASSIMA),
   )
 }
 
@@ -75,24 +76,33 @@ private fun List<Posto>.cambia(chiave: String, come: (Posto) -> Posto): List<Pos
   return map { p -> messi.first { it.chiave == p.chiave } }
 }
 
-/** Quella dei bozzetti, con i dispositivi che ci sono davvero. */
-fun predefinita(casa: Casa): List<Posto> {
-  fun posto(tipo: TipoWidget, x: Int, y: Int, alta: Int = tipo.alta, cosa: String? = null) = Posto(tipo, cosa, x, y, tipo.larga, alta)
-  val dispositivi = casa.dispositivi.filter { it.tipo != Tipo.ROBOT }.take(4)
+/** Quella con cui si parte: ora, meteo e scene a sinistra, consumi e dispositivi in mezzo, il resto dove c'è posto. */
+fun predefinita(casa: Casa, conNuvio: Boolean = false): List<Posto> {
+  fun posto(tipo: TipoWidget, x: Int, y: Int, cosa: String? = null) = Posto(tipo, cosa, x, y, tipo.larga, tipo.alta)
   val robot = casa.dispositivi.firstOrNull { it.tipo == Tipo.ROBOT }
-  return listOf(
-    posto(TipoWidget.ORA, 0, 0),
-    posto(TipoWidget.METEO, 2, 0),
-    posto(TipoWidget.CONSUMI, 2, 2),
-    posto(TipoWidget.AUTOMAZIONI, 2, 4),
-    posto(TipoWidget.SCENE, 4, 0),
-    posto(TipoWidget.STANZE, 4, 2, alta = if (casa.stanze.size > 2) 4 else 2),
-  ) +
-    dispositivi.mapIndexed { i, d -> posto(TipoWidget.DISPOSITIVO, i % 2, 2 + i / 2, cosa = d.id) } +
-    listOfNotNull(robot?.let { posto(TipoWidget.ROBOT, 0, 4, cosa = it.id) }, casa.console?.let { posto(TipoWidget.CONSOLE, 4, 4) }.takeIf { casa.stanze.size <= 2 })
+  val sotto = if (casa.consumi.isEmpty()) 0 else TipoWidget.CONSUMI.alta
+  val fissi =
+    listOfNotNull(
+      posto(TipoWidget.ORA, 0, 0),
+      posto(TipoWidget.METEO, 0, 2),
+      posto(TipoWidget.SCENE, 0, 4),
+      posto(TipoWidget.CONSUMI, 2, 0).takeIf { casa.consumi.isNotEmpty() },
+      robot?.let { posto(TipoWidget.ROBOT, 0, 6, it.id) },
+    ) + casa.dispositivi.filter { it.tipo != Tipo.ROBOT }.take(8).mapIndexed { i, d -> posto(TipoWidget.DISPOSITIVO, 2 + i % 2, sotto + i / 2, d.id) }
+  val altri =
+    listOfNotNull(
+      TipoWidget.LETTORE.takeIf { casa.lettori.isNotEmpty() },
+      TipoWidget.CONSOLE.takeIf { casa.console != null },
+      TipoWidget.PC.takeIf { casa.pc != null },
+      TipoWidget.NUVIO.takeIf { conNuvio },
+      TipoWidget.AUTOMAZIONI.takeIf { casa.automazioni.isNotEmpty() },
+      TipoWidget.STANZE.takeIf { casa.stanze.size > 1 },
+      TipoWidget.RON1NOS.takeIf { casa.ron1nos != null },
+    )
+  return altri.fold(fissi) { griglia, tipo -> griglia.aggiungi(tipo) }
 }
 
-/** Una riga per widget: tipo, posizione, misura ed entità. */
+/** Una riga per carta: tipo, posizione, misura ed entità. */
 fun List<Posto>.scrivi(): String = joinToString("\n") { "${it.tipo} ${it.x} ${it.y} ${it.larga} ${it.alta} ${it.cosa.orEmpty()}".trim() }
 
 /** Le righe che non si capiscono, per esempio di una versione più nuova, si saltano. */

@@ -505,7 +505,7 @@ fun Casa.descrizione(scena: Scena): String = coinvolti(scena).joinToString(", ")
 
 fun Casa.coinvolti(scena: Scena): List<Dispositivo> = dispositivi.filter { it.id in scena.entita }
 
-private val CONDIZIONI =
+internal val CONDIZIONI =
   mapOf(
     "clear-night" to "Sereno",
     "cloudy" to "Nuvoloso",

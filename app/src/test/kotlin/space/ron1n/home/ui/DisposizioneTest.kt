@@ -4,7 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.Console
+import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Tipo
 
@@ -30,10 +33,25 @@ class DisposizioneTest {
   }
 
   @Test
+  fun `quella iniziale segue la casa e sta in una schermata`() {
+    val piena =
+      casa.copy(
+        console = Console("PlayStation", "off", null, null, 1, 0, emptyList()),
+        consumi = listOf(Consumo("B", "Cucina", "sensor.b", null, 5.0)),
+        automazioni = listOf(Automazione("automation.a", "A", attiva = true, raggiungibile = true)),
+      )
+    val sua = predefinita(piena, conNuvio = true)
+    assertTrue(senzaSovrapposizioni(sua))
+    assertTrue(sua.righe <= 7)
+    assertTrue(sua.map { it.tipo }.containsAll(listOf(TipoWidget.CONSUMI, TipoWidget.CONSOLE, TipoWidget.NUVIO, TipoWidget.AUTOMAZIONI)))
+    assertFalse(griglia.any { it.tipo in setOf(TipoWidget.CONSUMI, TipoWidget.CONSOLE, TipoWidget.NUVIO) })
+  }
+
+  @Test
   fun `chi c'era sotto scende`() {
     val dopo = griglia.sposta(ora, 2, 0)
     assertEquals(2 to 0, dopo.first { it.chiave == ora }.let { it.x to it.y })
-    assertEquals(2, dopo.first { it.tipo == TipoWidget.METEO }.y)
+    assertEquals(2, dopo.first { it.chiave == "DISPOSITIVO light.a" }.y)
     assertTrue(senzaSovrapposizioni(dopo))
     assertEquals(griglia.map { it.chiave }, dopo.map { it.chiave })
   }
@@ -48,7 +66,7 @@ class DisposizioneTest {
     val grande = griglia.ridimensiona(ora, 20, 3)
     assertEquals(COLONNE to 3, grande.first { it.chiave == ora }.let { it.larga to it.alta })
     assertTrue(senzaSovrapposizioni(grande))
-    assertEquals(2 to 2, griglia.ridimensiona(ora, 0, 0).first { it.chiave == ora }.let { it.larga to it.alta })
+    assertEquals(1 to 1, griglia.ridimensiona(ora, 0, 0).first { it.chiave == ora }.let { it.larga to it.alta })
   }
 
   @Test

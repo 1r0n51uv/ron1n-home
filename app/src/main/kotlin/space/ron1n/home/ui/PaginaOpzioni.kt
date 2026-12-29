@@ -32,20 +32,23 @@ class AzioniTablet(
   val cambiaAccesso: () -> Unit,
   /** Chiede il PIN di adesso per spegnerlo, o ne fa scegliere uno per accenderlo. */
   val chiediPin: (Boolean) -> Unit,
+  val salvaschermo: () -> Unit,
 )
 
 /** Le scelte del pannello (HOME-011, HOME-012): valgono subito. */
 @Composable
-fun PaginaOpzioni(opzioni: Impostazioni, aggiornamento: Aggiornamento, azioni: AzioniTablet, anteprima: @Composable (Home) -> Unit) {
+fun PaginaOpzioni(opzioni: Impostazioni, aggiornamento: Aggiornamento, azioni: AzioniTablet, onModifica: () -> Unit) {
   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
     Voce("Schermata principale", "Quella con cui si apre il pannello") {
       for (p in Principale.entries) Scelta(p.nome, opzioni.principale == p) { opzioni.principale = p }
     }
-    Scheda {
-      Titolo("Home", if (opzioni.principale == Principale.CASA) opzioni.home.sotto else "${opzioni.home.sotto} · la trovi nella pagina Casa")
-      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        for (h in Home.entries) AnteprimaHome(h, opzioni.home == h, Modifier.weight(1f), { opzioni.home = h }) { anteprima(h) }
-      }
+    Voce("Home", if (opzioni.home == Home.BENTO) "Tieni premuto un riquadro per spostarlo; dall'angolo si ridimensiona" else opzioni.home.sotto) {
+      if (opzioni.home == Home.BENTO) Pulsante("Modifica", onModifica)
+      for (h in Home.entries) Scelta(h.nome, opzioni.home == h) { opzioni.home = h }
+    }
+    Voce("Salvaschermo", "Paesaggi animati dopo 2 minuti senza tocchi, con l'ora e la casa") {
+      if (opzioni.salvaschermo) Pulsante("Mostra ora", azioni.salvaschermo)
+      Interruttore(opzioni.salvaschermo, "Salvaschermo") { opzioni.salvaschermo = !opzioni.salvaschermo }
     }
     Voce("Tema", if (opzioni.tema == Tema.RON1N) "Nero e rosso, sempre scuro" else "Riquadri di vetro su sfondo colorato") {
       for (t in Tema.entries) Scelta(t.nome, opzioni.tema == t) { opzioni.tema = t }

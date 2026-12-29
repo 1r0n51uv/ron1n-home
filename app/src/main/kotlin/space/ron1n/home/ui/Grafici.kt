@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -66,9 +67,9 @@ internal fun tratti(punti: List<Punto>): List<List<Punto>> {
   return tratti
 }
 
-/** Una barra per valore, da 0 a [massimo]; quella [scelta] è piena, le altre più tenui. */
+/** Una barra per valore, da 0 a [massimo]; quella [scelta] è piena, le altre più tenui. [colore] serve dove il fondo è già pieno. */
 @Composable
-fun Barre(valori: List<Double>, massimo: Double, scelta: Int, modifier: Modifier = Modifier) {
+fun Barre(valori: List<Double>, massimo: Double, scelta: Int, modifier: Modifier = Modifier, colore: Color? = null) {
   Canvas(modifier) {
     griglia()
     val posto = size.width / valori.size
@@ -90,7 +91,7 @@ fun Barre(valori: List<Double>, massimo: Double, scelta: Int, modifier: Modifier
             ),
           )
         }
-      drawPath(barra, if (i == scelta) Colori.barraScelta else Colori.barra)
+      drawPath(barra, if (colore != null) colore.copy(alpha = if (i == scelta) 1f else 0.4f) else if (i == scelta) Colori.barraScelta else Colori.barra)
     }
   }
 }
