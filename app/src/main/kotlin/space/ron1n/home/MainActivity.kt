@@ -223,7 +223,7 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
 
   // Subito, non quando si guarda la carta: a dispositivo spento il suo indirizzo potrebbe non valere più.
   val daSalvare = casa.copertine() + (statoNuvio as? StatoNuvio.Collegato)?.titoli.orEmpty().mapNotNull { it.locandina }
-  LaunchedEffect(daSalvare, rete == Rete.COLLEGATO) { daSalvare.forEach { immagine(it) } }
+  LaunchedEffect(daSalvare, rete == Rete.COLLEGATO) { daSalvare.forEach { launch { immagine(it) } } }
   // Qui e non nella schermata: il codice resta valido anche se il pannello si blocca.
   val ambito = rememberCoroutineScope()
   val azioniNuvio =
