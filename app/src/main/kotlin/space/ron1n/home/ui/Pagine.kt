@@ -107,6 +107,7 @@ fun PaginaCasa(
         if (nuvio != null) WidgetNuvio(nuvio, immagine, onNuvio, onRiproduci = casa.riproduceSu?.let { tv -> { comandi.riproduci(it, tv) } })
         casa.console?.takeIf { it.gioco == null }?.let { WidgetConsole(it, immagine) }
         casa.pc?.takeIf { !it.inGioco }?.let { WidgetPc(it, immagine) }
+        if (casa.lettori.isEmpty()) casa.ultimoVisto?.let { WidgetUltimo(it, immagine) }
         casa.ron1nos?.let { WidgetRon1nos(it) }
       }
     }

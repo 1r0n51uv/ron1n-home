@@ -59,6 +59,9 @@ attraverso `sensor.tv_in_onda` e `script.tv_riproduci` di Home Assistant: si
 installano dal repo `ron1n`, in `infra/homeassistant`. Delle altre app della TV si
 vede solo il nome.
 
+Copertine e locandine si salvano nella memoria privata dell'app e fanno da sfondo
+sfocato alle loro carte, anche quando il dispositivo è spento.
+
 ## Aggiornamenti
 
 L'app controlla ogni giorno la cartella `www/ron1n-casa` della configurazione di

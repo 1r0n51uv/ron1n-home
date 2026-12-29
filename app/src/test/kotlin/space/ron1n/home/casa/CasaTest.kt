@@ -312,7 +312,7 @@ class CasaTest {
     assertEquals("Spenta o a riposo", spenta.descrizione())
     val nascosta = applica(entita, oggetto("""{"a":{"sensor.gioco":{"s":"Altro gioco","a":{}},"image.gioco":{"s":"x","a":{"entity_picture":"/copertina"}}},"c":{"media_player.ps5":{"+":{"s":"off"}}}}"""))
     assertEquals("Altro gioco", casa(nascosta, registro).console!!.gioco)
-    assertEquals("/copertina", casa(nascosta, registro).console!!.copertina)
+    assertEquals("/copertina#console · Altro gioco", casa(nascosta, registro).console!!.copertina)
     assertEquals("In gioco", casa(nascosta, registro).console!!.descrizione())
     assertEquals("Stato non disponibile", spenta.copy(stato = "unavailable").descrizione())
   }
