@@ -1,5 +1,6 @@
 package space.ron1n.home.ui
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.annotation.DrawableRes
@@ -53,8 +54,10 @@ import space.ron1n.home.casa.Ron1nos
 import space.ron1n.home.casa.Tasto
 import space.ron1n.home.casa.Tempo
 import space.ron1n.home.casa.Tipo
+import space.ron1n.home.casa.UltimoVisto
 import space.ron1n.home.casa.dati
 import space.ron1n.home.casa.descrizione
+import space.ron1n.home.casa.nomeImmagine
 import space.ron1n.home.casa.ore
 import space.ron1n.home.casa.orologio
 import space.ron1n.home.casa.scaricamenti
@@ -113,22 +116,8 @@ fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String)
   fun manda(servizio: String, dati: JsonObject? = null) =
     comandi.manda(lettore.nome, lettore.id, "media_player", servizio, dati)
 
-  Scheda(modifier) {
-    // Con la copertina grande le scritte vanno sotto.
-    if (lato > 100.dp) Copertina(lettore.copertina, immagine, larga = lato, alta = lato)
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-      if (lato <= 100.dp) Copertina(lettore.copertina, immagine)
-      Column(Modifier.weight(1f)) {
-        BasicText(lettore.nome, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(
-          lettore.titolo.orEmpty(),
-          style = testo(18.sp, peso = FontWeight.SemiBold),
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
-        lettore.sotto?.let { BasicText(it, style = testo(15.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-      }
-    }
+  Scheda(modifier, sfondo = sfondoDi(lettore.copertina, immagine)) {
+    Riproduzione(lettore.nome, lettore.titolo.orEmpty(), lettore.sotto, lettore.copertina, immagine, lato)
     lettore.tempo?.let { TempoVideo(it, lettore.suona) }
     val puoPausa = lettore.sa(Funzione.PAUSA) || lettore.sa(Funzione.RIPRENDI)
     if (lettore.telecomando != null) return@Scheda ComandiTv(lettore, comandi, puoPausa) { manda(it) }
@@ -154,6 +143,28 @@ fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String)
         }
         if (volume != null) Tondo(R.drawable.ic_volume_piu, "Alza il volume", lato = 48.dp) { cambia(volume + PASSO_VOLUME) }
       }
+    }
+  }
+}
+
+/** L'ultima cosa vista, con tutto spento: solo da guardare. */
+@Composable
+fun WidgetUltimo(ultimo: UltimoVisto, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, lato: Dp = 72.dp) {
+  Scheda(modifier, sfondo = sfondoDi(ultimo.copertina, immagine)) {
+    Riproduzione("${ultimo.nome} · Ultima riproduzione", ultimo.titolo, ultimo.sotto, ultimo.copertina, immagine, lato)
+  }
+}
+
+/** Copertina, fonte e titolo: con la copertina grande le scritte vanno sotto. */
+@Composable
+private fun Riproduzione(nome: String, titolo: String, sotto: String?, copertina: String?, immagine: suspend (String) -> ByteArray?, lato: Dp) {
+  if (lato > 100.dp) Copertina(copertina, immagine, larga = lato, alta = lato)
+  Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    if (lato <= 100.dp) Copertina(copertina, immagine)
+    Column(Modifier.weight(1f)) {
+      BasicText(nome, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      BasicText(titolo, style = testo(18.sp, peso = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+      if (sotto != null) BasicText(sotto, style = testo(15.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }
@@ -195,8 +206,8 @@ private fun ComandiTv(l: Lettore, comandi: Comandi, puoPausa: Boolean, manda: (S
 /** I giochi del PC con le ore di ognuno: quello in corso o l'ultimo in grande, poi i precedenti. Solo da guardare. */
 @Composable
 fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false, altri: Int = 3) {
-  Scheda(modifier, scorre) {
-    val primo = pc.giochi.firstOrNull()
+  val primo = pc.giochi.firstOrNull()
+  Scheda(modifier, scorre, sfondo = sfondoDi(primo?.copertina, immagine)) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
       Copertina(primo?.copertina, immagine, R.drawable.ic_console)
       Column(Modifier.weight(1f)) {
@@ -218,9 +229,10 @@ fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: 
 /** Gioco, stato e trofei della PlayStation, anche da spenta: solo da guardare, quindi non si tocca. */
 @Composable
 fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false, trofei: Boolean = true) {
-  Scheda(modifier, scorre) {
+  val copertina = console.ultimo?.copertina ?: console.copertina
+  Scheda(modifier, scorre, sfondo = sfondoDi(copertina, immagine)) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-      Copertina(console.ultimo?.copertina ?: console.copertina, immagine, R.drawable.ic_console)
+      Copertina(copertina, immagine, R.drawable.ic_console)
       val gioco = console.gioco ?: console.ultimo?.titolo
       Column(Modifier.weight(1f)) {
         if (gioco != null) {
@@ -312,6 +324,7 @@ fun Scheda(
   modifier: Modifier = Modifier,
   scorre: Boolean = false,
   superficie: Color = Colori.vetro,
+  sfondo: Sfondo? = null,
   /** Dove sta il contenuto quando l'altezza è fissa e ne avanza. */
   verticale: Alignment.Vertical = Alignment.Top,
   contenuto: @Composable ColumnScope.() -> Unit,
@@ -319,7 +332,7 @@ fun Scheda(
   Column(
     modifier
       .fillMaxWidth()
-      .vetro(28.dp, superficie)
+      .vetro(28.dp, superficie, sfondo)
       // Metà del margine resta ferma, così quello che scorre non passa sul bordo.
       .padding(vertical = 8.dp)
       .then(if (scorre) Modifier.verticalScroll(rememberScrollState()) else Modifier)
@@ -341,8 +354,8 @@ fun Copertina(
   alta: Dp = 72.dp,
 ) {
   val disegno by
-    produceState(percorso?.let { copertine[it] }, percorso) {
-      value = percorso?.let { copertine[it] ?: carica(it, immagine) }
+    produceState(percorso?.let { copertine[nomeImmagine(it) ?: it] }, percorso) {
+      value = percorso?.let { copertine[nomeImmagine(it) ?: it] ?: carica(it, immagine) }
     }
   Box(Modifier.size(larga, alta).clip(RoundedCornerShape(if (larga < 72.dp) 10.dp else 16.dp)).background(Colori.vetroForte), Alignment.Center) {
     val ora = disegno
@@ -354,14 +367,15 @@ fun Copertina(
   }
 }
 
-/** Rimpicciolisce mentre legge: il tablet ha poca memoria e il riquadro è piccolo. */
 private suspend fun carica(percorso: String, immagine: suspend (String) -> ByteArray?): ImageBitmap? {
   val byte = immagine(percorso) ?: return null
-  return withContext(Dispatchers.Default) {
-      val misure = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-      BitmapFactory.decodeByteArray(byte, 0, byte.size, misure)
-      val opzioni = BitmapFactory.Options().apply { inSampleSize = (minOf(misure.outWidth, misure.outHeight) / 160).coerceAtLeast(1) }
-      BitmapFactory.decodeByteArray(byte, 0, byte.size, opzioni)?.asImageBitmap()
-    }
-    ?.also { copertine.put(percorso, it) }
+  return withContext(Dispatchers.Default) { rimpicciolita(byte, 160)?.asImageBitmap() }?.also { copertine.put(nomeImmagine(percorso) ?: percorso, it) }
+}
+
+/** Il lato corto resta di almeno [lato] punti. Rimpicciolisce mentre legge: il tablet ha poca memoria. */
+internal fun rimpicciolita(byte: ByteArray, lato: Int): Bitmap? {
+  val misure = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  BitmapFactory.decodeByteArray(byte, 0, byte.size, misure)
+  val opzioni = BitmapFactory.Options().apply { inSampleSize = (minOf(misure.outWidth, misure.outHeight) / lato).coerceAtLeast(1) }
+  return BitmapFactory.decodeByteArray(byte, 0, byte.size, opzioni)
 }

@@ -79,7 +79,7 @@ fun Sfocata(attiva: Boolean, legge: Boolean, contenuto: @Composable () -> Unit) 
   }
 }
 
-private fun sfoca(immagine: Bitmap): Bitmap {
+internal fun sfoca(immagine: Bitmap): Bitmap {
   // Dal livello può arrivare una copia che sta solo nella memoria grafica.
   val leggibile = immagine.copy(Bitmap.Config.ARGB_8888, false)
   val (largo, alto) = leggibile.width to leggibile.height

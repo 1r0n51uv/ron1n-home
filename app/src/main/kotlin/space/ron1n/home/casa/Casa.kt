@@ -108,6 +108,9 @@ data class Lettore(
   fun sa(funzione: Funzione) = funzioni and funzione.bit != 0
 }
 
+/** L'ultima cosa vista o ascoltata: resta quando la TV o l'altra fonte si spegne. */
+data class UltimoVisto(val id: String, val nome: String, val titolo: String, val sotto: String?, val copertina: String)
+
 /** A che punto è un video: [secondi] all'istante [visto], su una [durata]. */
 data class Tempo(val secondi: Int, val durata: Int, val visto: Instant) {
   /** Dove è arrivato adesso: tra una notizia e l'altra il tempo lo conta il tablet, se il video [scorre]. */
@@ -179,6 +182,7 @@ data class Casa(
   val sole: Sole? = null,
   /** La TV su cui si può far partire un titolo, se Home Assistant ha lo script (HOME-018). */
   val riproduceSu: String? = null,
+  val ultimoVisto: UltimoVisto? = null,
 ) {
   val stanze
     get() = dispositivi.mapNotNull { it.stanza }.distinct()
@@ -336,13 +340,15 @@ private fun lettore(id: String, nome: String, e: Entita): Lettore? {
   fun attributo(chiave: String) = e.attributi[chiave]?.testo()?.ifBlank { null }
   val app = attributo("app_name")
   val titolo = attributo("media_title") ?: app ?: return null
+  val sotto = (attributo("media_artist") ?: attributo("media_series_title") ?: app)?.takeIf { it != titolo }
   return Lettore(
     id,
     nome,
     e.stato,
     titolo,
-    (attributo("media_artist") ?: attributo("media_series_title") ?: app)?.takeIf { it != titolo },
-    attributo("entity_picture"),
+    sotto,
+    // Con il solo nome dell'app non si sa di cosa è l'immagine.
+    attributo("entity_picture")?.let { if (attributo("media_title") != null) it.di("$id · $titolo · $sotto") else it },
     e.attributi.numero("volume_level")?.let { (it * 100).roundToInt() },
     e.attributi.numero("supported_features")?.toInt() ?: 0,
   )
@@ -419,13 +425,16 @@ private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
   val e = registro.console.mapNotNull { entita[it] }.maxByOrNull { it.stato == "playing" } ?: return null
   fun sensore(nome: String) = entita[registro.account[nome]]?.stato?.takeIf { it !in ASSENTI }
   fun numero(nome: String) = sensore(nome)?.toDoubleOrNull()?.roundToInt()
+  // Con il profilo "non in linea" la console risulta spenta, ma il gioco a volte arriva lo stesso.
+  val gioco = e.attributi["media_title"]?.testo()?.takeIf { e.stato == "playing" } ?: sensore("now_playing")
+  val copertina =
+    if (e.stato == "playing") e.attributi["entity_picture"]?.testo()
+    else gioco?.let { entita[registro.account["now_playing_image"]]?.attributi?.get("entity_picture")?.testo() }
   return Console(
     e.attributi["friendly_name"]?.testo() ?: "PlayStation",
     e.stato,
-    // Con il profilo "non in linea" la console risulta spenta, ma il gioco a volte arriva lo stesso.
-    e.attributi["media_title"]?.testo()?.takeIf { e.stato == "playing" } ?: sensore("now_playing"),
-    if (e.stato == "playing") e.attributi["entity_picture"]?.testo()
-    else sensore("now_playing")?.let { entita[registro.account["now_playing_image"]]?.attributi?.get("entity_picture")?.testo() },
+    gioco,
+    if (gioco != null) copertina?.di("console · $gioco") else copertina,
     numero("trophy_level"),
     numero("trophy_level_progress"),
     listOf("platinum", "gold", "silver", "bronze").mapNotNull { numero("earned_trophies_$it") },

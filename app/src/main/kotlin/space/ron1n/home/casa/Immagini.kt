@@ -7,14 +7,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Copie delle copertine sul tablet, che così restano senza internet e a console
- * spente. Solo gli indirizzi pubblici: quelli di Home Assistant cambiano a ogni
- * accesso.
+ * L'indirizzo di Home Assistant [this] è l'immagine di [contenuto]: quegli indirizzi
+ * scadono, e per salvarla serve un nome che resti. Dopo il `#` non parte con la richiesta.
  */
+internal fun String.di(contenuto: String) = if (startsWith("/")) "$this#$contenuto" else this
+
+/** Il nome con cui si salva un'immagine, null se non si può salvare. */
+internal fun nomeImmagine(percorso: String): String? =
+  if (percorso.startsWith("https://")) percorso else percorso.substringAfter('#', "").ifEmpty { null }
+
+/** Copie delle copertine sul tablet, che così restano senza internet e a dispositivi spenti. */
 class Immagini(private val cartella: File, private val massimo: Int = 60) {
   suspend fun leggi(percorso: String, scarica: suspend (String) -> ByteArray?): ByteArray? {
-    if (!percorso.startsWith("https://")) return scarica(percorso)
-    val file = File(cartella, MessageDigest.getInstance("SHA-256").digest(percorso.toByteArray()).joinToString("") { "%02x".format(it) })
+    val nome = nomeImmagine(percorso) ?: return scarica(percorso)
+    val file = File(cartella, MessageDigest.getInstance("SHA-256").digest(nome.toByteArray()).joinToString("") { "%02x".format(it) })
     return withContext(Dispatchers.IO) {
       salvata(file) ?: scarica(percorso)?.also { salva(file, it) }
     }

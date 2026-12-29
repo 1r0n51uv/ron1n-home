@@ -93,7 +93,7 @@ class GiochiTest {
   }
 
   @Test
-  fun `le copertine pubbliche restano sul tablet, le altre no`() = runBlocking {
+  fun `le copertine restano sul tablet se si sa di cosa sono`() = runBlocking {
     val cartella: File = Files.createTempDirectory("immagini").toFile()
     val immagini = Immagini(cartella, massimo = 2)
     var scaricate = 0
@@ -106,7 +106,35 @@ class GiochiTest {
     assertEquals(3, scaricate)
     for (n in 1..4) immagini.leggi("https://esempio.it/$n", scarica)
     assertEquals(2, cartella.listFiles()!!.size)
+    // Quelle di Home Assistant cambiano chiave, ma il contenuto è lo stesso.
+    val copertina = "/api/image_proxy/x?token=1".di("console · Gioco")
+    immagini.leggi(copertina, scarica)
+    assertArrayEquals(byteArrayOf(1, 2), immagini.leggi("/api/image_proxy/x?token=2".di("console · Gioco")) { null })
+    assertNull(immagini.leggi("/api/image_proxy/x?token=1".di("console · Altro")) { null })
+    assertEquals("https://esempio.it/a", "https://esempio.it/a".di("Gioco"))
     cartella.deleteRecursively()
     Unit
+  }
+
+  @Test
+  fun `a TV spenta resta l'ultima cosa vista, anche dopo un riavvio`() {
+    val tv = Lettore("media_player.tv", "TV", "playing", "Serie", "S1 E2", "https://esempio.it/s.jpg", null, 0)
+    val visto = UltimoVisto("media_player.tv", "TV", "Serie", "S1 E2", "https://esempio.it/s.jpg")
+    val accesa = Casa(lettori = listOf(tv)).ricordando(Casa())
+    assertEquals(visto, accesa.ultimoVisto)
+    assertEquals(visto, Casa().ricordando(accesa).ultimoVisto)
+    assertEquals(visto, leggiRicordo(accesa.scriviRicordo()).ultimoVisto)
+    assertEquals(listOf("https://esempio.it/s.jpg"), accesa.copertine())
+    // Un'app senza copertina non prende il posto dell'ultima cosa vista.
+    assertEquals(visto, Casa(lettori = listOf(tv.copy(titolo = "App", copertina = null))).ricordando(accesa).ultimoVisto)
+    assertEquals(visto, Casa(lettori = listOf(tv.copy(titolo = "App", copertina = "/api/x?token=1"))).ricordando(accesa).ultimoVisto)
+  }
+
+  @Test
+  fun `una copertina di Home Assistant porta il nome del contenuto`() {
+    fun copertina(altro: String) =
+      con(""""media_player.cassa":{"s":"playing","a":{"friendly_name":"Cassa","entity_picture":"/api/p?token=1"$altro}}""").lettori.single().copertina
+    assertEquals("/api/p?token=1#media_player.cassa · Brano · Artista", copertina(""","media_title":"Brano","media_artist":"Artista""""))
+    assertEquals("/api/p?token=1", copertina(""","app_name":"App""""))
   }
 }

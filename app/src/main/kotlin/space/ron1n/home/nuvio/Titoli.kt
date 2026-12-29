@@ -1,9 +1,13 @@
 package space.ron1n.home.nuvio
 
 import kotlin.math.roundToInt
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.put
 import space.ron1n.home.casa.oggetto
 import space.ron1n.home.casa.testo
 
@@ -112,3 +116,25 @@ internal fun titolo(v: Visione, scheda: Scheda?): Titolo {
     (v.posizione * 100 / v.durata).toInt(),
   )
 }
+
+/** I titoli che restano sul tablet, da mostrare finché Nuvio non risponde. */
+fun List<Titolo>.scrivi(): String =
+  buildJsonArray {
+      for (t in this@scrivi) addJsonObject {
+        put("id", t.id)
+        put("nome", t.nome)
+        put("dettaglio", t.dettaglio)
+        put("locandina", t.locandina)
+        put("percento", t.percento)
+      }
+    }
+    .toString()
+
+/** Null se non c'è niente di salvato o non si capisce. */
+fun leggiTitoli(testo: String?): List<Titolo>? =
+  testo
+    ?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() as? JsonArray }
+    ?.righe()
+    ?.mapNotNull { r ->
+      Titolo(r.pieno("id") ?: return@mapNotNull null, r.pieno("nome") ?: return@mapNotNull null, r.testo("dettaglio").orEmpty(), r.pieno("locandina"), r.numero("percento")?.toInt() ?: 0)
+    }

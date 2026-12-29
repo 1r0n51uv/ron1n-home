@@ -25,8 +25,8 @@ class AzioniNuvio(val collega: () -> Unit, val annulla: () -> Unit, val scegli: 
 /** "Continua a guardare" di Nuvio (HOME-015). Toccandolo si apre il collegamento all'account; [onRiproduci] riprende un titolo sulla TV. */
 @Composable
 fun WidgetNuvio(stato: StatoNuvio, immagine: suspend (String) -> ByteArray?, onApri: () -> Unit, modifier: Modifier = Modifier, scorre: Boolean = false, onRiproduci: ((Titolo) -> Unit)? = null) {
-  Scheda(modifier.toccabile(28.dp, "Nuvio", onClick = onApri), scorre) {
-    val titoli = (stato as? StatoNuvio.Collegato)?.titoli
+  val titoli = (stato as? StatoNuvio.Collegato)?.titoli
+  Scheda(modifier.toccabile(28.dp, "Nuvio", onClick = onApri), scorre, sfondo = sfondoDi(titoli?.firstOrNull()?.locandina, immagine)) {
     Column {
       BasicText(if (titoli == null) "Nuvio" else "Continua a guardare", style = testo(18.sp, peso = FontWeight.SemiBold))
       val sotto =

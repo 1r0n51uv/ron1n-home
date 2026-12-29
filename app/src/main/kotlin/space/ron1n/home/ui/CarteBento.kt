@@ -124,11 +124,12 @@ private fun Essenziale(
   modifier: Modifier,
   numerica: Boolean = false,
   tinte: Pair<Color, Color> = Colori.vetroForte to Colori.testo,
+  sfondo: Sfondo? = null,
   onClick: (() -> Unit)? = null,
   inizio: (@Composable () -> Unit)? = null,
   azione: (@Composable () -> Unit)? = null,
 ) {
-  val carta = (if (onClick != null) modifier.toccabile(28.dp, p.tipo.nome, onClick = onClick) else modifier).vetro(28.dp)
+  val carta = (if (onClick != null) modifier.toccabile(28.dp, p.tipo.nome, onClick = onClick) else modifier).vetro(28.dp, sfondo = sfondo)
   val segno: @Composable () -> Unit = { if (inizio != null) inizio() else if (icona != null) Icona(icona, tinte.first, tinte.second, if (p.larga == 1 && p.alta == 1) 40.dp else 44.dp) }
   val scritte: @Composable (Modifier) -> Unit = { m ->
     Column(m) {
@@ -278,8 +279,10 @@ private fun CartaDispositivo(p: Posto, x: Dispositivo, d: DatiBento, modifier: M
   val a = if (x.problema) Aspetto.problema() else if (x.acceso) Aspetto.acceso(x.tipo) else Aspetto.spento()
   val consumo = d.casa.consumi.firstOrNull { x.tipo == Tipo.PRESA && it.nome == x.nome && it.stanza == x.stanza }
   val punti = consumo?.let { d.raccolta.dati?.get(it.potenza)?.watt }.orEmpty()
+  // Una TV spenta mostra l'ultima cosa vista; da accesa il fondo pieno dice che lo è.
+  val visto = d.casa.ultimoVisto?.takeIf { it.id == x.id && !x.acceso && !x.problema }
   Column(
-    modifier.toccabile(28.dp, x.nome) { comandi.tocca(x) }.vetro(28.dp, a.fondo).semantics { stateDescription = a.stato }.fillMaxSize().padding(18.dp),
+    modifier.toccabile(28.dp, x.nome) { comandi.tocca(x) }.vetro(28.dp, a.fondo, sfondoDi(visto?.copertina, d.immagine)).semantics { stateDescription = a.stato }.fillMaxSize().padding(18.dp),
     Arrangement.SpaceBetween,
   ) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -369,6 +372,19 @@ private fun latoCopertina(p: Posto) = if (p.alta > 2) minOf(p.alta * 108 - 170, 
 
 @Composable
 private fun CartaLettore(p: Posto, l: Lettore?, d: DatiBento, modifier: Modifier) {
+  val ultimo = d.casa.ultimoVisto
+  if (l == null && ultimo != null) {
+    if (p.alta > 1 && p.larga > 1) return WidgetUltimo(ultimo, d.immagine, modifier, lato = latoCopertina(p))
+    return Essenziale(
+      p,
+      R.drawable.ic_riprendi,
+      ultimo.titolo,
+      if (p.larga == 1) "Ultima riproduzione" else "${ultimo.nome} · Ultima riproduzione",
+      modifier,
+      sfondo = sfondoDi(ultimo.copertina, d.immagine),
+      inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(ultimo.copertina, d.immagine, larga = 60.dp, alta = 60.dp) }) else null,
+    )
+  }
   if (l == null) return Essenziale(p, R.drawable.ic_riprendi, if (p.larga == 1) "Niente" else "In riproduzione", if (p.larga == 1) "In riproduzione" else "Niente per ora", modifier)
   if (p.alta > 1 && p.larga > 1) return WidgetLettore(l, d.comandi, d.immagine, modifier, lato = latoCopertina(p))
   val puoPausa = l.sa(Funzione.PAUSA) || l.sa(Funzione.RIPRENDI)
@@ -381,6 +397,7 @@ private fun CartaLettore(p: Posto, l: Lettore?, d: DatiBento, modifier: Modifier
     l.sotto ?: l.nome,
     modifier,
     tinte = Colori.testo to Colori.fondo,
+    sfondo = sfondoDi(l.copertina, d.immagine),
     // In una casella tutta la carta è il pulsante di pausa.
     onClick = pausa.takeIf { puoPausa && p.larga == 1 },
     inizio = if (p.larga > 1) ({ Copertina(l.copertina, d.immagine, larga = 60.dp, alta = 60.dp) }) else null,
@@ -394,7 +411,7 @@ private fun CartaConsole(p: Posto, c: Console, d: DatiBento, modifier: Modifier)
   if (p.alta > 1 && p.larga > 1) return WidgetConsole(c, d.immagine, modifier, scorre = true, trofei = p.alta > 2 || p.larga > 3)
   val gioco = c.gioco ?: c.ultimo?.titolo
   val copertina = c.ultimo?.copertina ?: c.copertina
-  Essenziale(p, R.drawable.ic_console, gioco ?: c.nome, c.descrizione(), modifier, inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null) {
+  Essenziale(p, R.drawable.ic_console, gioco ?: c.nome, c.descrizione(), modifier, sfondo = sfondoDi(copertina, d.immagine), inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null) {
     if (c.livello != null && p.larga > 2) BasicText("Livello ${c.livello}", style = testo(15.sp, Colori.tenue))
   }
 }
@@ -403,7 +420,7 @@ private fun CartaConsole(p: Posto, c: Console, d: DatiBento, modifier: Modifier)
 private fun CartaPc(p: Posto, pc: ConsolePc, d: DatiBento, modifier: Modifier) {
   if (p.alta > 1 && p.larga > 1) return WidgetPc(pc, d.immagine, modifier, scorre = true, altri = (p.alta * 7 / 4 - 2).coerceAtLeast(1))
   val primo = pc.giochi.firstOrNull()
-  Essenziale(p, R.drawable.ic_console, primo?.titolo ?: "PC", pc.descrizione(), modifier, inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(primo?.copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null)
+  Essenziale(p, R.drawable.ic_console, primo?.titolo ?: "PC", pc.descrizione(), modifier, sfondo = sfondoDi(primo?.copertina, d.immagine), inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(primo?.copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null)
 }
 
 @Composable
@@ -416,6 +433,7 @@ private fun CartaNuvio(p: Posto, stato: StatoNuvio, d: DatiBento, modifier: Modi
     primo?.nome ?: "Nuvio",
     primo?.dettaglio ?: if (stato is StatoNuvio.Collegato) "Niente a metà" else "Tocca per collegarlo",
     modifier,
+    sfondo = sfondoDi(primo?.locandina, d.immagine),
     onClick = d.onNuvio,
     inizio = if (primo != null && (p.larga > 1 || p.alta > 1)) ({ Copertina(primo.locandina, d.immagine, larga = 44.dp, alta = 64.dp) }) else null,
   ) {

@@ -1,5 +1,13 @@
 package space.ron1n.home
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import androidx.core.graphics.createBitmap
+import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.math.abs
@@ -23,13 +31,14 @@ import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.Tempo
 import space.ron1n.home.casa.Tipo
+import space.ron1n.home.casa.UltimoGioco
 
 /** Il pannello con una casa inventata: i comandi cambiano solo lei. */
 class Dimostrazione : MainActivity() {
   private val casa = MutableStateFlow(CASA)
 
   override val finta =
-    Finta(casa, ::storico) { _, servizio, id, _ ->
+    Finta(casa, ::storico, ::locandina) { _, servizio, id, _ ->
       // Il tempo che ci mette un dispositivo vero a rispondere.
       delay(1200)
       casa.update { c ->
@@ -54,6 +63,18 @@ class Dimostrazione : MainActivity() {
         )
       }
     }
+}
+
+/** Una locandina inventata: un cielo e un sole, con i colori che dipendono dal nome. */
+private fun locandina(nome: String): ByteArray {
+  val tinta = (nome.hashCode() and 0xFFFF) % 360f
+  fun colore(gradi: Float, luce: Float) = Color.HSVToColor(floatArrayOf((tinta + gradi) % 360f, 0.7f, luce))
+  val disegno = createBitmap(200, 300)
+  Canvas(disegno).run {
+    drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 0f, 300f, colore(0f, 0.35f), colore(60f, 0.95f), Shader.TileMode.CLAMP) })
+    drawCircle(130f, 170f, 45f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colore(90f, 1f) })
+  }
+  return ByteArrayOutputStream().also { disegno.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 }
 
 private fun storico(prese: List<Consumo>): Map<String, Storico> {
@@ -81,9 +102,9 @@ private val CASA =
       ),
     lettori =
       listOf(
-        Lettore("media_player.tv", "TV", "playing", "Serie di prova", "S1 E2", null, null, 16385, "remote.tv", Tempo(1520, 3100, Instant.now()))
+        Lettore("media_player.tv", "TV", "playing", "Serie di prova", "S1 E2", "serie", null, 16385, "remote.tv", Tempo(1520, 3100, Instant.now()))
       ),
-    console = Console("PlayStation", "off", null, null, 212, 40, listOf(3, 21, 88, 340)),
+    console = Console("PlayStation", "off", null, null, 212, 40, listOf(3, 21, 88, 340), UltimoGioco("Gioco di prova", "gioco")),
     consumi =
       listOf(
         Consumo("Scrivania", "Studio", "sensor.scrivania", null, 82.0),

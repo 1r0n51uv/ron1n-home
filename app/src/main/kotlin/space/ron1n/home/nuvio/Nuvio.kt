@@ -60,7 +60,14 @@ private class ErroreNuvio(val codice: Int, corpo: String) : IOException("Nuvio: 
 }
 
 /** L'account Nuvio, in sola lettura: si collega con un codice e dà "Continua a guardare" (HOME-015). */
-class Nuvio(private val servizio: ServizioNuvio, iniziale: AccessoNuvio?, private val onAccesso: (AccessoNuvio?) -> Unit) {
+class Nuvio(
+  private val servizio: ServizioNuvio,
+  iniziale: AccessoNuvio?,
+  /** Quelli dell'ultima volta, da mostrare finché Nuvio non risponde. */
+  ricordati: List<Titolo>? = null,
+  private val onTitoli: (List<Titolo>?) -> Unit = {},
+  private val onAccesso: (AccessoNuvio?) -> Unit,
+) {
   private var accesso = iniziale
   private var tokenBreve: String? = null
   private var scade = 0L
@@ -68,9 +75,10 @@ class Nuvio(private val servizio: ServizioNuvio, iniziale: AccessoNuvio?, privat
   private val rinnovi = Mutex()
 
   // Nomi e locandine non cambiano: si chiedono una volta sola.
-  private val schede = mutableMapOf<String, Scheda>()
+  private val schede =
+    ricordati.orEmpty().filter { it.locandina != null }.associateTo(mutableMapOf()) { it.id to Scheda(it.nome, it.locandina) }
 
-  private val _stato = MutableStateFlow(if (iniziale == null) StatoNuvio.Scollegato() else StatoNuvio.Collegato(null))
+  private val _stato = MutableStateFlow(if (iniziale == null) StatoNuvio.Scollegato() else StatoNuvio.Collegato(ricordati))
   val stato: StateFlow<StatoNuvio> = _stato.asStateFlow()
 
   /** Chiede un codice e aspetta che venga approvato dal telefono. */
@@ -130,6 +138,7 @@ class Nuvio(private val servizio: ServizioNuvio, iniziale: AccessoNuvio?, privat
 
   suspend fun scegli(profilo: Profilo) {
     cambia(accesso?.copy(profilo = profilo.numero))
+    onTitoli(null)
     _stato.value = StatoNuvio.Collegato(null)
     aggiorna()
   }
@@ -137,6 +146,7 @@ class Nuvio(private val servizio: ServizioNuvio, iniziale: AccessoNuvio?, privat
   fun scollega() {
     tokenBreve = null
     cambia(null)
+    onTitoli(null)
     _stato.value = StatoNuvio.Scollegato()
   }
 
@@ -154,7 +164,11 @@ class Nuvio(private val servizio: ServizioNuvio, iniziale: AccessoNuvio?, privat
         )
       val nuovi = coroutineScope { inCorso.map { async { it to scheda(it) } }.awaitAll() }
       // Nel frattempo può essere stato scollegato.
-      if (accesso != null) _stato.value = StatoNuvio.Collegato(daMostrare(nuovi))
+      if (accesso != null) {
+        val titoli = daMostrare(nuovi)
+        onTitoli(titoli)
+        _stato.value = StatoNuvio.Collegato(titoli)
+      }
     } catch (e: ErroreNuvio) {
       if (e.tokenRifiutato) {
         scollega()
