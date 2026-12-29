@@ -97,6 +97,8 @@ fun SchermataCasa(
   var nuvioAperto by remember { mutableStateOf(false) }
   var modifica by remember { mutableStateOf(false) }
   var aggiungi by remember { mutableStateOf(false) }
+  // Le sezioni chiuse in "Aggiungi": restano chiuse anche riaprendolo.
+  var chiuse by remember { mutableStateOf(emptySet<Categoria>()) }
   // Bloccandosi torna alla prima pagina, senza pannelli aperti.
   LaunchedEffect(bloccata) {
     if (!bloccata) return@LaunchedEffect
@@ -124,6 +126,22 @@ fun SchermataCasa(
   val installa = azioniTablet.installa.takeIf { aggiornamento is Aggiornamento.Disponibile }
   val bento = pagina == Pagina.CASA && opzioni.home == Home.BENTO
 
+  val dati =
+    DatiBento(
+      casa,
+      comandi,
+      immagine,
+      oggi,
+      raccolta,
+      nuvio,
+      onRegola = apri,
+      onStanza = vaiAllaStanza,
+      onStanze = { pagina = Pagina.STANZE },
+      onConsumi = { pagina = Pagina.CONSUMI },
+      onAutomazioni = { pagina = Pagina.AUTOMAZIONI },
+      onNuvio = { nuvioAperto = true },
+    )
+
   Row(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(if (bento) 24.dp else 32.dp)) {
     Menu(
       Pagina.entries.filter { it != Pagina.CONSUMI || casa.consumi.isNotEmpty() },
@@ -137,21 +155,6 @@ fun SchermataCasa(
       installa,
     )
     if (bento) {
-      val dati =
-        DatiBento(
-          casa,
-          comandi,
-          immagine,
-          oggi,
-          raccolta,
-          nuvio,
-          onRegola = apri,
-          onStanza = vaiAllaStanza,
-          onStanze = { pagina = Pagina.STANZE },
-          onConsumi = { pagina = Pagina.CONSUMI },
-          onAutomazioni = { pagina = Pagina.AUTOMAZIONI },
-          onNuvio = { nuvioAperto = true },
-        )
       Box(Modifier.weight(1f).fillMaxHeight()) {
         PaginaBento(posti, modifica, { modifica = it }, salva) { posto, misura -> CartaBento(posto, dati, misura) }
         val avviso = comandi.avviso ?: "Mi collego".takeIf { rete == Rete.IN_CORSO } ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA }
@@ -218,11 +221,12 @@ fun SchermataCasa(
 
   if (aggiungi) {
     AggiungiCarta(
-      posti,
-      casa,
-      conNuvio = nuvio != null,
-      onAggiungi = { tipo, cosa ->
-        salva(posti.aggiungi(tipo, cosa))
+      daAggiungere(posti, casa, conNuvio = nuvio != null),
+      dati,
+      chiuse,
+      onChiuse = { chiuse = it },
+      onAggiungi = { p ->
+        salva(posti.aggiungi(p.tipo, p.cosa))
         aggiungi = false
       },
       onChiudi = { aggiungi = false },

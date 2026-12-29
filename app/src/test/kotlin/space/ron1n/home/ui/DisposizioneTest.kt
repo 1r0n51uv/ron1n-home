@@ -82,4 +82,29 @@ class DisposizioneTest {
     assertEquals(griglia, leggiGriglia(griglia.scrivi()))
     assertEquals(emptyList<Posto>(), leggiGriglia("VUOTA\nNUOVO 0 0 1 1\nORA 5 0 2 2\nORA a b"))
   }
+
+  @Test
+  fun `da aggiungere c'è solo quello che manca, per sezione`() {
+    val carte = daAggiungere(griglia, casa, conNuvio = false)
+    // Ora, meteo, scene, robot e dispositivi ci sono già; console, PC, Nuvio e ron1nOS non esistono.
+    assertEquals(
+      mapOf(
+        Categoria.INFORMAZIONI to listOf(TipoWidget.CONSUMI),
+        Categoria.CASA to listOf(TipoWidget.STANZE, TipoWidget.ACCESI, TipoWidget.AUTOMAZIONI),
+        Categoria.MULTIMEDIA to listOf(TipoWidget.LETTORE),
+      ),
+      carte.mapValues { (_, sue) -> sue.map { it.tipo } },
+    )
+    assertEquals(TipoWidget.NUVIO, daAggiungere(griglia, casa, conNuvio = true).getValue(Categoria.MULTIMEDIA).last().tipo)
+  }
+
+  @Test
+  fun `da aggiungere i dispositivi sono uno per carta e le sezioni in ordine`() {
+    val carte = daAggiungere(emptyList(), casa, conNuvio = false)
+    assertEquals(Categoria.entries, carte.keys.toList())
+    assertEquals(listOf("light.a", "switch.b", "vacuum.r"), carte.getValue(Categoria.DISPOSITIVI).map { it.cosa })
+    val tutte = carte.values.flatten().fold(emptyList<Posto>()) { g, p -> g.aggiungi(p.tipo, p.cosa) }
+    assertTrue(senzaSovrapposizioni(tutte))
+    assertTrue(daAggiungere(tutte, casa, conNuvio = false).isEmpty())
+  }
 }

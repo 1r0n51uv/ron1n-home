@@ -2,6 +2,9 @@
 
 ## 2026-12-29
 
+- "Aggiungi un riquadro" mostra le carte in anteprima, con i dati di casa, divise
+  in sezioni che si aprono e si chiudono
+  ([#14](https://github.com/1r0n51uv/ron1n-home/pull/14))
 - Salvaschermo con venti paesaggi, sette nuovi: cervi nel bosco, vicolo sotto la
   pioggia, fondale, drago tra le nuvole, bivacco, banco del ramen e gufo.
   Persone, animali, case e alberi ridisegnati con più dettagli; niente passa più

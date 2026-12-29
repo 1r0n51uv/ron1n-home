@@ -5,22 +5,30 @@ import space.ron1n.home.casa.Tipo
 
 const val COLONNE = 6
 
+/** Le sezioni di "Aggiungi", in ordine. */
+enum class Categoria(val nome: String) {
+  INFORMAZIONI("Informazioni"),
+  CASA("Casa"),
+  DISPOSITIVI("Dispositivi"),
+  MULTIMEDIA("Film, serie e giochi"),
+}
+
 /** Le carte del Bentō, con la misura con cui nascono: da una casella in su, più sono grandi e più mostrano. */
-enum class TipoWidget(val nome: String, val larga: Int, val alta: Int) {
-  ORA("Ora", 2, 2),
-  METEO("Meteo", 2, 2),
-  SCENE("Scene", 2, 2),
-  STANZE("Stanze", 2, 3),
-  ACCESI("Acceso adesso", 2, 3),
-  DISPOSITIVO("Dispositivo", 1, 1),
-  ROBOT("Robot", 2, 1),
-  CONSUMI("Consumi", 2, 3),
-  AUTOMAZIONI("Automazioni", 2, 2),
-  LETTORE("In riproduzione", 2, 2),
-  CONSOLE("PlayStation", 2, 3),
-  PC("Giochi del PC", 2, 2),
-  NUVIO("Continua a guardare", 2, 2),
-  RON1NOS("ron1nOS", 2, 2),
+enum class TipoWidget(val nome: String, val larga: Int, val alta: Int, val categoria: Categoria) {
+  ORA("Ora", 2, 2, Categoria.INFORMAZIONI),
+  METEO("Meteo", 2, 2, Categoria.INFORMAZIONI),
+  SCENE("Scene", 2, 2, Categoria.CASA),
+  STANZE("Stanze", 2, 3, Categoria.CASA),
+  ACCESI("Acceso adesso", 2, 3, Categoria.CASA),
+  DISPOSITIVO("Dispositivo", 1, 1, Categoria.DISPOSITIVI),
+  ROBOT("Robot", 2, 1, Categoria.DISPOSITIVI),
+  CONSUMI("Consumi", 2, 3, Categoria.INFORMAZIONI),
+  AUTOMAZIONI("Automazioni", 2, 2, Categoria.CASA),
+  LETTORE("In riproduzione", 2, 2, Categoria.MULTIMEDIA),
+  CONSOLE("PlayStation", 2, 3, Categoria.MULTIMEDIA),
+  PC("Giochi del PC", 2, 2, Categoria.MULTIMEDIA),
+  NUVIO("Continua a guardare", 2, 2, Categoria.MULTIMEDIA),
+  RON1NOS("ron1nOS", 2, 2, Categoria.INFORMAZIONI),
 }
 
 /** Una carta e le caselle che occupa. [cosa] è l'entità, per dispositivi e robot. */
@@ -100,6 +108,31 @@ fun predefinita(casa: Casa, conNuvio: Boolean = false): List<Posto> {
       TipoWidget.RON1NOS.takeIf { casa.ron1nos != null },
     )
   return altri.fold(fissi) { griglia, tipo -> griglia.aggiungi(tipo) }
+}
+
+/** Quello che si può ancora mettere nella griglia, per sezione. Le sezioni vuote non ci sono. */
+fun daAggiungere(posti: List<Posto>, casa: Casa, conNuvio: Boolean): Map<Categoria, List<Posto>> {
+  val presenti = posti.map { it.chiave }.toSet()
+  val possibili =
+    TipoWidget.entries.flatMap { t ->
+      fun carta(cosa: String? = null) = Posto(t, cosa, 0, 0, t.larga, t.alta)
+      when (t) {
+        TipoWidget.DISPOSITIVO -> casa.dispositivi.filter { it.tipo != Tipo.ROBOT }.map { carta(it.id) }
+        TipoWidget.ROBOT -> casa.dispositivi.filter { it.tipo == Tipo.ROBOT }.map { carta(it.id) }
+        else -> {
+          val manca =
+            when (t) {
+              TipoWidget.CONSOLE -> casa.console == null
+              TipoWidget.PC -> casa.pc == null
+              TipoWidget.RON1NOS -> casa.ron1nos == null
+              TipoWidget.NUVIO -> !conNuvio
+              else -> false
+            }
+          if (manca) emptyList() else listOf(carta())
+        }
+      }
+    }
+  return possibili.filter { it.chiave !in presenti }.groupBy { it.tipo.categoria }.toSortedMap()
 }
 
 /** Una riga per carta: tipo, posizione, misura ed entità. */

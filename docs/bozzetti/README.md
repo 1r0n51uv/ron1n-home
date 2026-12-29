@@ -119,8 +119,9 @@ Da approvare. Come Vetro chiaro, su sfondo scuro.
 La home, dalla 0.9.0: carte da spostare e ridimensionare. In una casella ognuna
 mostra l'essenziale, allargandola compaiono i dettagli: l'ora diventa anche
 meteo e riassunto, i consumi aggiungono le ore di oggi e il peso di ogni presa,
-una luce il cursore e i colori. Fa fede il codice: `ui/PaginaBento.kt` e
-`ui/CarteBento.kt`.
+una luce il cursore e i colori. "Aggiungi" mostra le carte che mancano in
+anteprima, con i dati veri, in quattro sezioni che si chiudono. Fa fede il
+codice: `ui/PaginaBento.kt`, `ui/CarteBento.kt` e `ui/AggiungiCarta.kt`.
 
 ## Salvaschermo
 
