@@ -10,8 +10,8 @@ reale. Al primo avvio chiede indirizzo, nome e password di un utente di Home
 Assistant non amministratore; conserva solo un token, che si revoca dal profilo
 di quell'utente.
 
-La schermata principale, il tema (ron1n o Vetro) e la luminosità di notte si
-scelgono in Opzioni; i widget si spostano tenendoli premuti.
+La schermata principale, la home (classica o una delle quattro alternative), il
+tema (ron1n o Vetro), il PIN e la luminosità di notte si scelgono in Opzioni; i widget si spostano tenendoli premuti.
 
 - Kotlin e Jetpack Compose, da Android 8 in su.
 - Bozzetti dei temi: [`docs/bozzetti`](docs/bozzetti/README.md).
@@ -25,7 +25,12 @@ Servono JDK 21 e l'SDK Android (piattaforma 37.2).
 ```
 
 `./gradlew assembleDebug` crea "ron1n casa prova", che si installa accanto a
-quella vera e non chiede il PIN: serve solo per le prove.
+quella vera e parte con il PIN spento: serve solo per le prove. Le schermate si
+provano anche senza accesso, con una casa inventata:
+
+```sh
+adb shell am start -n space.ron1n.home.prova/space.ron1n.home.Dimostrazione
+```
 
 La release viene firmata se c'è `keystore.properties` (non versionato) con
 `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Senza, l'APK esce

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!-- Una casa inventata, per provare le schermate senza accesso e senza comandare niente:
+             adb shell am start -n space.ron1n.home.prova/space.ron1n.home.Dimostrazione -->
+        <activity
+            android:name=".Dimostrazione"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi" />
+    </application>
+</manifest>

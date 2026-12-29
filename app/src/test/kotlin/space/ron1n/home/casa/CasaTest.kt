@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import java.time.Instant
 import org.junit.Test
 
 private fun oggetto(testo: String) = Json.parseToJsonElement(testo).jsonObject
@@ -334,5 +335,25 @@ class CasaTest {
     val casa = casa(dopo, registro)
     assertEquals("Lampada, TV", casa.descrizione(casa.scene.first { it.id == "scene.via" }))
     assertEquals("Scena", casa.descrizione(casa.scene.first { it.id == "scene.esco" }))
+  }
+
+  @Test
+  fun `nei buchi brevi il robot tiene l'ultimo stato`() {
+    val inizio = Instant.parse("2026-12-29T09:56:00Z")
+    fun casa(stato: String, percento: Int? = null) = Casa(dispositivi = listOf(Dispositivo("vacuum.r", "Robot", null, Tipo.ROBOT, stato, percento)))
+    val visti = mutableMapOf<String, Dispositivo>()
+    fun dopo(minuti: Long, casa: Casa) = casa.trattieni(visti, inizio.plusSeconds(minuti * 60)).dispositivi.single()
+
+    // Mai visto: non si inventa niente.
+    assertFalse(dopo(0, casa("unavailable")).raggiungibile)
+    dopo(0, casa("cleaning", 45))
+    val muto = dopo(1, casa("unavailable"))
+    assertEquals("cleaning" to 45, muto.stato to muto.percento)
+    assertTrue(muto.descrizione(), muto.descrizione().startsWith("Sta pulendo · 45% · ultimo dato "))
+    assertTrue(dopo(10, casa("unavailable")).raggiungibile)
+    assertFalse(dopo(11, casa("unavailable")).raggiungibile)
+    // Tornato, il conto riparte.
+    assertNull(dopo(12, casa("docked", 100)).fermoDa)
+    assertEquals("docked", dopo(20, casa("unavailable")).stato)
   }
 }

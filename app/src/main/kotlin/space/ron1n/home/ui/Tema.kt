@@ -56,12 +56,35 @@ class Tavolozza(
   /** Il sigillo: null se è quello rosso, altrimenti fondo e segno. */
   val sigillo: Pair<Color, Color>? = null,
   val kanji: Boolean = false,
+  /** Il paesaggio della home Orizzonte, di giorno e di notte. */
+  val giorno: Paesaggio,
+  val notte: Paesaggio = giorno,
+  val palette: Palette,
 )
+
+/** Cielo dall'alto in basso, montagne dalla più lontana alla casa. */
+class Paesaggio(val cielo: List<Color>, val monti: List<Color>, val neve: Color, val astro: Color, val alone: Color, val stelle: Boolean, val finestra: Color)
+
+/** Le palette del Tabellone. */
+class Palette(val alto: Color, val basso: Color, val piega: Color, val testo: Color, val tenue: Color, val acceso: Color)
 
 /** I colori per tipo; [velo] è quanto tingono un riquadro intero. */
 class Accenti(val luci: Color, val prese: Color, val robot: Color, val velo: Float)
 
 private val bianco = Color.White
+
+private val paletteScure =
+  Palette(Color(0xFF1E1B1C), Color(0xFF272324), Color.Black.copy(alpha = 0.75f), Color(0xFFF2F2F2), Color(0xFFA8A2A2), Color(0xFFFFC27A))
+private val notteVetro =
+  Paesaggio(
+    cielo = listOf(Color(0xFF0B1030), Color(0xFF2C2A63), Color(0xFF8A4D74)),
+    monti = listOf(Color(0xFF3D3A72), Color(0xFF2A2A58), Color(0xFF1A1C40), Color(0xFF0D1028)),
+    neve = Color(0xFFB2AFC9),
+    astro = Color(0xFFF4F4FF),
+    alone = bianco.copy(alpha = 0.18f),
+    stelle = true,
+    finestra = bianco.copy(alpha = 0.14f),
+  )
 
 /** Il tema ron1n, con gli stessi token di ron1nOS (HOME-009). */
 val RON1N =
@@ -94,6 +117,27 @@ val RON1N =
     pomelloSpento = Color(0xFFF2F2F2),
     luce = Color(0xFFFFC27A),
     kanji = true,
+    giorno =
+      Paesaggio(
+        cielo = listOf(Color(0xFF1A0505), Color(0xFF5E0F0F), Color(0xFFC4231C)),
+        monti = listOf(Color(0xFF3A0D0E), Color(0xFF220809), Color(0xFF100506), Color(0xFF050303)),
+        neve = Color(0xFFDFD3D3),
+        astro = Color(0xFFFF2A2A),
+        alone = Color(0xFFFF5A3C).copy(alpha = 0.55f),
+        stelle = false,
+        finestra = Color(0xFF241314),
+      ),
+    notte =
+      Paesaggio(
+        cielo = listOf(Color(0xFF050505), Color(0xFF150607), Color(0xFF4A0D0F)),
+        monti = listOf(Color(0xFF3A0D0E), Color(0xFF220809), Color(0xFF100506), Color(0xFF050303)),
+        neve = Color(0xFFA38A8B),
+        astro = Color(0xFFF2F2F2),
+        alone = bianco.copy(alpha = 0.18f),
+        stelle = true,
+        finestra = Color(0xFF241314),
+      ),
+    palette = paletteScure,
   )
 
 /** Vetro, chiaro e scuro (HOME-012). */
@@ -130,6 +174,17 @@ val VETRO_CHIARO =
     luce = Color(0xFFFFC24A),
     accenti = Accenti(Color(0xFFFFC24A), Color(0xFF35B872), Color(0xFF6EA6FF), velo = 0.42f),
     sigillo = Color(0xFF14161C) to Color(0xFFEEF2FA),
+    giorno =
+      Paesaggio(
+        cielo = listOf(Color(0xFF6FA8FF), Color(0xFFB9D3FF), Color(0xFFFFE3CC)),
+        monti = listOf(Color(0xFF9DB7E0), Color(0xFF6F8FC0), Color(0xFF4A6A93), Color(0xFF27405C)),
+        neve = bianco,
+        astro = Color(0xFFFFF3D6),
+        alone = Color(0xFFFFF0CD).copy(alpha = 0.7f),
+        stelle = false,
+        finestra = bianco.copy(alpha = 0.14f),
+      ),
+    palette = Palette(Color(0xFFFDFDFE), Color(0xFFEFF2F8), Color(0xFF14161C).copy(alpha = 0.25f), Color(0xFF14161C), Color(0xFF565B68), Color(0xFF8F5A00)),
   )
 
 val VETRO_SCURO =
@@ -165,6 +220,8 @@ val VETRO_SCURO =
     luce = Color(0xFFFFC24A),
     accenti = Accenti(Color(0xFFFFC24A), Color(0xFF4FD08A), Color(0xFF7FB2FF), velo = 0.24f),
     sigillo = bianco to Color(0xFF14161C),
+    giorno = notteVetro,
+    palette = paletteScure,
   )
 
 /** I colori del tema scelto. Chi li legge mentre si disegna si aggiorna quando il tema cambia. */
@@ -185,6 +242,16 @@ object Colori {
   /** Le barre di un grafico non in evidenza. */
   val barra get() = tema.barra
   val barraScelta get() = tema.barraScelta
+  /** Le finestre accese, e quello che sta sul terreno di Orizzonte: scuro in ogni tema. */
+  val finestra = Color(0xFFFFC27A)
+  val suScuro = Color(0xFFF2F2F2)
+  val scuro = Color(0xFF0A0A0A)
+  val vetroSuScuro = Color(0xFFF2F2F2).copy(alpha = 0.14f)
+
+  /** Il filo della katana e la metà di sotto della Lama. */
+  val filo = Color.White
+  val sangue get() = if (tema === RON1N) Color(0xFFC4161A) else tema.rosso
+  val suSangue get() = if (tema === RON1N) scuro else Color.White
   val linea get() = tema.testo.copy(alpha = 0.12f)
   val sopra get() = tema.sopra
   val velo get() = tema.velo
@@ -258,6 +325,9 @@ object Caratteri {
       variabile(R.font.inter, FontWeight.SemiBold),
       variabile(R.font.inter, FontWeight.Bold),
     )
+
+  /** Cifre e lettere larghe uguali, per il Tabellone in ogni tema. */
+  val palette get() = jetbrains
 
   private val ron1n get() = Colori.tema === RON1N
   val titoli get() = if (ron1n) chakra else inter

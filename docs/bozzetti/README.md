@@ -113,3 +113,35 @@ Da approvare. Come Vetro chiaro, su sfondo scuro.
 ![Vetro scuro, schermata Widget](vetro-scuro/5-griglia-widget.webp)
 
 [Sorgente SVG](vetro-scuro/5-griglia-widget.svg)
+
+## Home alternative
+
+Si scelgono in Opzioni e prendono il posto della pagina Casa, in ogni tema. Le
+anteprime sono state disegnate prima dell'app: fa fede il codice
+(`ui/Home.kt`, `ui/Orizzonte.kt`, `ui/Tabellone.kt`).
+
+### Ensō
+
+Il cerchio a pennello si chiude da mezzanotte a mezzanotte.
+
+![Home Ensō](home-alternative/enso.webp)
+
+### Orizzonte
+
+Sole e luna seguono alba e tramonto veri; le finestre sono le stanze.
+
+![Home Orizzonte, di notte](home-alternative/orizzonte-notte.webp)
+
+![Home Orizzonte, tema Vetro chiaro](home-alternative/orizzonte-vetro.webp)
+
+### Tabellone
+
+I dispositivi a palette, da toccare riga per riga.
+
+![Home Tabellone](home-alternative/tabellone.webp)
+
+### Lama
+
+L'ora tagliata in due; a ogni minuto la lama ripassa.
+
+![Home Lama](home-alternative/lama.webp)

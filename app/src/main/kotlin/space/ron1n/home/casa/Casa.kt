@@ -1,6 +1,10 @@
 package space.ron1n.home.casa
 
+import java.time.Duration
+import java.time.Instant
 import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -38,6 +42,8 @@ data class Dispositivo(
   val watt: Int? = null,
   /** Prima di spegnerlo si chiede conferma: in Home Assistant ha l'etichetta "conferma". */
   val conferma: Boolean = false,
+  /** Da quando non risponde, se lo stato è l'ultimo che si conosce ([trattieni]). */
+  val fermoDa: Instant? = null,
 ) {
   /** Un dispositivo che non risponde non è "spento" (HOME-006). */
   val raggiungibile
@@ -430,8 +436,32 @@ fun Dispositivo.descrizione(): String {
       percento != null || watt != null -> null
       else -> "Accesa"
     }
-  return listOfNotNull(stanza, testo, percento?.takeIf { raggiungibile }?.let { "$it%" }, watt?.takeIf { acceso }?.let { "$it W" }).joinToString(" · ")
+  val quando = fermoDa?.atZone(ZoneId.systemDefault())?.format(ORE_MINUTI)?.let { "ultimo dato $it" }
+  return listOfNotNull(stanza, testo, percento?.takeIf { raggiungibile }?.let { "$it%" }, watt?.takeIf { acceso }?.let { "$it W" }, quando).joinToString(" · ")
 }
+
+private val ORE_MINUTI = DateTimeFormatter.ofPattern("HH:mm")
+
+/** Per quanto si tiene l'ultimo stato di un robot che non risponde. */
+private val PAZIENZA: Duration = Duration.ofMinutes(10)
+
+/**
+ * Il robot può passare dal cloud, che risponde a tratti: nei buchi brevi resta
+ * l'ultimo stato, con l'ora, invece di sparire e tornare ogni minuto. [visti]
+ * ricorda com'era; oltre [PAZIENZA] si dice che non è raggiungibile.
+ */
+internal fun Casa.trattieni(visti: MutableMap<String, Dispositivo>, adesso: Instant): Casa =
+  copy(
+    dispositivi =
+      dispositivi.map { d ->
+        if (d.tipo != Tipo.ROBOT) return@map d
+        if (d.raggiungibile) return@map d.also { visti[d.id] = it }
+        val ultimo = visti[d.id] ?: return@map d
+        val da = ultimo.fermoDa ?: adesso
+        visti[d.id] = ultimo.copy(fermoDa = da)
+        if (Duration.between(da, adesso) < PAZIENZA) d.copy(stato = ultimo.stato, percento = ultimo.percento, fermoDa = da) else d
+      }
+  )
 
 private val STATI_ROBOT =
   mapOf(

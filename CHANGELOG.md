@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-29
+
+- Quattro home alternative da scegliere in Opzioni (Ensō, Orizzonte, Tabellone e
+  Lama), PIN che si può disattivare e robot che nei buchi brevi tiene l'ultimo
+  stato con l'ora ([#8](https://github.com/1r0n51uv/ron1n-home/pull/8))
+
 ## 2026-12-28
 
 - Percentuali e watt sempre leggibili nei riquadri, logo con la katana, trofei
