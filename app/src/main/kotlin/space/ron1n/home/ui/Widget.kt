@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -250,7 +251,7 @@ private fun Pillola(@DrawableRes icona: Int, nome: String, onClick: () -> Unit) 
 
 /** La superficie di un widget. [scorre] serve dove l'altezza è fissa e il contenuto può essere più lungo. */
 @Composable
-fun Scheda(modifier: Modifier = Modifier, scorre: Boolean = false, contenuto: @Composable () -> Unit) {
+fun Scheda(modifier: Modifier = Modifier, scorre: Boolean = false, contenuto: @Composable ColumnScope.() -> Unit) {
   Column(
     modifier.fillMaxWidth().vetro(28.dp).then(if (scorre) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(16.dp),
     Arrangement.spacedBy(14.dp),

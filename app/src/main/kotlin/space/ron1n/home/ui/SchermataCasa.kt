@@ -122,16 +122,27 @@ fun SchermataCasa(
     }
   val salva = { nuovi: List<Posto> -> opzioni.griglia = nuovi.scrivi().ifEmpty { VUOTA } }
 
-  val home: @Composable (Home, Boolean) -> Unit = { quale, ferma ->
-    HomeAlternativa(quale, casa, comandi, onRegola = apri, onStanza = vaiAllaStanza, onStanze = { pagina = Pagina.STANZE }, ferma = ferma)
+  val installa = azioniTablet.installa.takeIf { aggiornamento is Aggiornamento.Disponibile }
+  val home: @Composable (Home) -> Unit = { quale ->
+    HomeAlternativa(
+      quale,
+      casa,
+      comandi,
+      onRegola = apri,
+      onStanza = vaiAllaStanza,
+      onStanze = { pagina = Pagina.STANZE },
+      onConsumi = { pagina = Pagina.CONSUMI },
+      oggi = oggi,
+      raccolta = raccolta,
+      altri = { AltriWidget(casa, comandi, immagine, nuvio) { nuvioAperto = true } },
+      installa = installa.takeIf { pagina == Pagina.CASA },
+    )
   }
   val alternativa = pagina == Pagina.CASA && opzioni.home != Home.CLASSICA
   if (alternativa) {
-    home(opzioni.home, false)
-    AvvisiHome(
-      comandi.avviso ?: "Mi collego".takeIf { rete == Rete.IN_CORSO } ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA },
-      azioniTablet.installa.takeIf { aggiornamento is Aggiornamento.Disponibile },
-    )
+    home(opzioni.home)
+    val avviso = comandi.avviso ?: "Mi collego".takeIf { rete == Rete.IN_CORSO } ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA }
+    if (avviso != null) AvvisoHome(avviso)
   }
 
   Row(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(32.dp)) {
@@ -170,7 +181,7 @@ fun SchermataCasa(
             Pulsante("Fatto", { modifica = false })
           }
           pagina == Pagina.WIDGET -> Pulsante("Modifica", { modifica = true })
-          pagina != Pagina.OPZIONI && aggiornamento is Aggiornamento.Disponibile -> Pulsante("Aggiorna l'app", azioniTablet.installa)
+          pagina != Pagina.OPZIONI && installa != null -> Pulsante("Aggiorna l'app", installa)
         }
       }
       when (pagina) {
@@ -213,7 +224,7 @@ fun SchermataCasa(
           }
         Pagina.CONSUMI -> PaginaConsumi(casa.consumi, raccolta)
         Pagina.AUTOMAZIONI -> PaginaAutomazioni(casa.automazioni, casa.sole, comandi)
-        Pagina.OPZIONI -> PaginaOpzioni(opzioni, aggiornamento, azioniTablet) { home(it, true) }
+        Pagina.OPZIONI -> PaginaOpzioni(opzioni, aggiornamento, azioniTablet, home)
       }
     }
   }

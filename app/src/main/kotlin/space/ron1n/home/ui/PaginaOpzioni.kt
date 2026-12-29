@@ -42,7 +42,7 @@ fun PaginaOpzioni(opzioni: Impostazioni, aggiornamento: Aggiornamento, azioni: A
       for (p in Principale.entries) Scelta(p.nome, opzioni.principale == p) { opzioni.principale = p }
     }
     Scheda {
-      Titolo("Home", if (opzioni.principale == Principale.CASA) opzioni.home.sotto else "${opzioni.home.sotto}. La trovi nella pagina Casa")
+      Titolo("Home", if (opzioni.principale == Principale.CASA) opzioni.home.sotto else "${opzioni.home.sotto} · la trovi nella pagina Casa")
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         for (h in Home.entries) AnteprimaHome(h, opzioni.home == h, Modifier.weight(1f), { opzioni.home = h }) { anteprima(h) }
       }

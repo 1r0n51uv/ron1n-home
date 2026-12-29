@@ -1,13 +1,25 @@
 package space.ron1n.home
 
+import java.time.Instant
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.Console
+import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
+import space.ron1n.home.casa.GIORNI
+import space.ron1n.home.casa.Giorno
 import space.ron1n.home.casa.Meteo
+import space.ron1n.home.casa.Previsione
+import space.ron1n.home.casa.Punto
 import space.ron1n.home.casa.Regola
 import space.ron1n.home.casa.Scena
+import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.Tipo
 
 /** Il pannello con una casa inventata: i comandi cambiano solo lei. */
@@ -15,7 +27,7 @@ class Dimostrazione : MainActivity() {
   private val casa = MutableStateFlow(CASA)
 
   override val finta =
-    Finta(casa) { _, servizio, id, _ ->
+    Finta(casa, ::storico) { _, servizio, id, _ ->
       // Il tempo che ci mette un dispositivo vero a rispondere.
       delay(1200)
       casa.update { c ->
@@ -33,6 +45,15 @@ class Dimostrazione : MainActivity() {
     }
 }
 
+private fun storico(prese: List<Consumo>): Map<String, Storico> {
+  val adesso = System.currentTimeMillis()
+  return prese.associate { p ->
+    val base = p.watt ?: 0.0
+    val punti = List(288) { i -> Punto(adesso - (288 - i) * 300_000L, base * (0.4 + 0.6 * abs(sin(i / 40.0 + base)))) }
+    p.potenza to Storico(punti, List(GIORNI) { Giorno(LocalDate.now().minusDays(GIORNI - 1L - it), base * (12 + it) / 1000) })
+  }
+}
+
 private val CASA =
   Casa(
     scene = listOf("Esco", "Rientro", "Notte").map { Scena("scene.${it.lowercase()}", it, listOf("light.divano")) },
@@ -47,5 +68,13 @@ private val CASA =
         Dispositivo("switch.stufetta", "Stufetta", "Bagno", Tipo.PRESA, "unavailable"),
         Dispositivo("vacuum.robot", "Robot", "Corridoio", Tipo.ROBOT, "docked", 100),
       ),
-    meteo = Meteo("partlycloudy", 9),
+    console = Console("PlayStation", "off", null, null, 212, 40, listOf(3, 21, 88, 340)),
+    consumi =
+      listOf(
+        Consumo("Scrivania", "Studio", "sensor.scrivania", null, 82.0),
+        Consumo("Frigorifero", "Cucina", "sensor.frigorifero", null, 46.0),
+        Consumo("Lavatrice", "Bagno", "sensor.lavatrice", null, 310.0),
+      ),
+    automazioni = listOf(Automazione("automation.sera", "Luci la sera", attiva = true, raggiungibile = true)),
+    meteo = Meteo("partlycloudy", 9, List(12) { Previsione(Instant.now().plusSeconds(3600L * it), "cloudy", 9 - it / 2) }, 4, 11),
   )

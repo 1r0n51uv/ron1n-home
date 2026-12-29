@@ -81,6 +81,7 @@ import space.ron1n.home.Home
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Meteo
+import space.ron1n.home.casa.Oggi
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.adesso
 import space.ron1n.home.casa.attesa
@@ -102,7 +103,7 @@ internal fun ZonedDateTime.perEsteso() = format(DATA_ESTESA).replaceFirstChar { 
 /** "9° · Poco nuvoloso", quello che si sa. */
 internal fun Meteo.inBreve() = listOfNotNull(gradi?.let { "$it°" }, descrizione().ifEmpty { null }).joinToString(" · ")
 
-/** Una home a tutto schermo al posto della pagina Casa (HOME-016); il menu le sta sopra. [ferma] nelle anteprime. */
+/** Una home a tutto schermo al posto della pagina Casa (HOME-016); il menu le sta sopra. */
 @Composable
 fun HomeAlternativa(
   quale: Home,
@@ -111,32 +112,38 @@ fun HomeAlternativa(
   onRegola: (Dispositivo) -> Unit,
   onStanza: (String) -> Unit,
   onStanze: () -> Unit,
-  ferma: Boolean,
+  onConsumi: () -> Unit,
+  oggi: Oggi?,
+  raccolta: Raccolta,
+  /** Lettori, console e quello che nella pagina Casa sta a destra. */
+  altri: @Composable () -> Unit,
+  installa: (() -> Unit)?,
 ) {
   Box(Modifier.fillMaxSize()) {
     when (quale) {
       Home.CLASSICA -> Schizzo()
       Home.ENSO -> HomeEnso(casa, comandi, onRegola, onStanze)
       Home.ORIZZONTE -> HomeOrizzonte(casa, comandi, onStanza)
-      Home.TABELLONE -> HomeTabellone(casa, comandi, onRegola, ferma)
-      Home.LAMA -> HomeLama(casa, comandi, ferma)
+      Home.MAREA -> HomeMarea(casa, comandi, oggi, raccolta, onConsumi)
+      Home.BENTO -> HomeBento(casa, comandi, oggi, raccolta.problema, onConsumi, altri, installa)
+    }
+    // Nel Bentō ha la sua casella; in Marea a destra c'è l'ora.
+    if (installa != null && quale != Home.BENTO) {
+      val dove = if (quale == Home.MAREA) Alignment.TopCenter else Alignment.TopEnd
+      Box(Modifier.align(dove).padding(24.dp).clip(RoundedCornerShape(28.dp)).background(Colori.sopra)) { Pulsante("Aggiorna l'app", installa) }
     }
   }
 }
 
 /** Quello che nella pagina Casa sta nella testata: qui compare solo quando serve. */
 @Composable
-fun AvvisiHome(avviso: String?, installa: (() -> Unit)?) {
+fun AvvisoHome(avviso: String) {
   Box(Modifier.fillMaxSize().padding(24.dp)) {
-    if (avviso != null) {
-      BasicText(
-        avviso,
-        Modifier.align(Alignment.TopCenter).vetro(28.dp, Colori.sopra).padding(horizontal = 28.dp, vertical = 16.dp),
-        style = testo(20.sp, peso = FontWeight.SemiBold),
-      )
-    } else if (installa != null) {
-      Box(Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(28.dp)).background(Colori.sopra)) { Pulsante("Aggiorna l'app", installa) }
-    }
+    BasicText(
+      avviso,
+      Modifier.align(Alignment.TopCenter).vetro(28.dp, Colori.sopra).padding(horizontal = 28.dp, vertical = 16.dp),
+      style = testo(20.sp, peso = FontWeight.SemiBold),
+    )
   }
 }
 
@@ -187,6 +194,7 @@ private fun Schizzo() {
 /**
  * Un disegno che cambia di rado e costa: si prepara fuori dal filo della
  * schermata, su [LARGA] × [ALTA], e resta quello di prima finché non è pronto.
+ * Poi il nuovo gli sfuma sopra.
  */
 @Composable
 internal fun Dipinto(vararg chiavi: Any?, disegna: DrawScope.() -> Unit) {
@@ -205,8 +213,24 @@ internal fun Dipinto(vararg chiavi: Any?, disegna: DrawScope.() -> Unit) {
           }
         }
     }
-  Canvas(Modifier.fillMaxSize().onSizeChanged { misura = it }) { quadro?.let { drawImage(it) } }
+  var prima by remember { mutableStateOf<ImageBitmap?>(null) }
+  var ora by remember { mutableStateOf<ImageBitmap?>(null) }
+  val velo = remember { Animatable(1f) }
+  LaunchedEffect(quadro) {
+    velo.snapTo(0f)
+    prima = ora
+    ora = quadro
+    if (prima != null) velo.animateTo(1f, tween(SFUMA_MS)) else velo.snapTo(1f)
+    // Non serve più: a tutto schermo pesa.
+    prima = null
+  }
+  Canvas(Modifier.fillMaxSize().onSizeChanged { misura = it }) {
+    prima?.let { drawImage(it) }
+    ora?.let { drawImage(it, alpha = velo.value) }
+  }
 }
+
+private const val SFUMA_MS = 1500
 
 /** Numeri che sembrano a caso ma sono sempre gli stessi: il disegno non deve tremare a ogni minuto. */
 internal class Caso(private var seme: Long = 7) {
@@ -346,60 +370,4 @@ private fun DrawScope.enso(parte: Float, tema: Tavolozza) {
       )
     }
   }
-}
-
-// Lama
-
-private val DA = Offset(120f, 640f)
-private val A = Offset(1280f, 250f)
-private const val SCOSTAMENTO = 26f
-private const val TAGLIO_MS = 900
-
-@Composable
-private fun BoxScope.HomeLama(casa: Casa, comandi: Comandi, ferma: Boolean) {
-  val ora = oraAdesso()
-  val misura = rememberTextMeasurer()
-  // A ogni minuto la lama passa e le due metà si separano.
-  val taglio = remember { Animatable(1f) }
-  LaunchedEffect(ora) {
-    if (ferma) return@LaunchedEffect
-    taglio.snapTo(0f)
-    taglio.animateTo(1f, tween(TAGLIO_MS, easing = LinearEasing))
-  }
-  Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Sono le $ora" }) { lama(ora.replace(":", ""), taglio.value, misura) }
-  Column(Modifier.padding(start = DOPO_IL_MENU, top = 40.dp), Arrangement.spacedBy(8.dp)) {
-    BasicText(adesso().perEsteso(), style = titolo(34.sp))
-    RigaMeteo(casa.meteo, Colori.tenue, aggiunta = casa.riassunto())
-  }
-  PilloleScene(casa, comandi, Modifier.align(Alignment.BottomEnd).padding(end = 26.dp, bottom = 28.dp), Colori.scuro.copy(alpha = 0.85f))
-}
-
-private fun DrawScope.lama(cifre: String, taglio: Float, misura: TextMeasurer) {
-  val scala = size.width / LARGA
-  fun punto(p: Offset) = Offset(p.x * scala, p.y * size.height / ALTA)
-  val (a, b) = punto(DA) to punto(A)
-  val pendenza = (b.y - a.y) / (b.x - a.x)
-  fun y(x: Float) = a.y + (x - a.x) * pendenza
-  val margine = 60 * scala
-  fun meta(bordo: Float) =
-    Path().apply {
-      moveTo(-margine, y(-margine))
-      lineTo(size.width + margine, y(size.width + margine))
-      lineTo(size.width + margine, bordo)
-      lineTo(-margine, bordo)
-      close()
-    }
-  val passata = (taglio / 0.35f).coerceAtMost(1f)
-  // Dopo la lama le metà scivolano e rallentano.
-  val scivola = 1 - (1 - ((taglio - 0.35f) / 0.65f).coerceIn(0f, 1f)).let { it * it * it }
-  val scarto = Offset(1f, pendenza) * (SCOSTAMENTO * scala * scivola / hypot(1f, pendenza))
-  val testo = misura.measure(cifre, titolo((430 * scala).toSp()), maxLines = 1, softWrap = false)
-  val dove = Offset(712 * scala - testo.size.width / 2f, 440 * size.height / ALTA - testo.size.height / 2f)
-  val sotto = meta(size.height + margine)
-  drawPath(sotto, Colori.sangue)
-  clipPath(meta(-margine)) { drawText(testo, Colori.testo, dove - scarto) }
-  clipPath(sotto) { drawText(testo, Colori.suSangue, dove + scarto) }
-  val punta = size.width * passata
-  drawLine(Colori.filo, Offset(0f, y(0f)), Offset(punta, y(punta)), 14 * scala, alpha = 0.12f)
-  drawLine(Colori.filo, Offset(0f, y(0f)), Offset(punta, y(punta)), 3 * scala)
 }

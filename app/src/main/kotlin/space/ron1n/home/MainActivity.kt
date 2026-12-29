@@ -39,10 +39,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import space.ron1n.home.casa.Accesso
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.ErroreCasa
 import space.ron1n.home.casa.HomeAssistant
 import space.ron1n.home.casa.Immagini
 import space.ron1n.home.casa.Rete
+import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.entra
 import space.ron1n.home.casa.leggiRicordo
 import space.ron1n.home.casa.scriviRicordo
@@ -62,7 +64,7 @@ import space.ron1n.home.ui.adesso
 import space.ron1n.home.ui.toccabile
 
 /** Una casa inventata, con i comandi che la cambiano: serve solo alle prove. */
-class Finta(val casa: StateFlow<Casa>, val chiama: Chiama)
+class Finta(val casa: StateFlow<Casa>, val storico: suspend (List<Consumo>) -> Map<String, Storico>, val chiama: Chiama)
 
 /** Perché si chiede il PIN. */
 private enum class Scopo(val aiuto: String) {
@@ -251,7 +253,7 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
         rete,
         chiama = chiama,
         immagine = { percorso -> ha?.let { immagini.leggi(percorso, it::immagine) } },
-        storico = { prese -> ha?.storico(prese).orEmpty() },
+        storico = { prese -> finta?.storico?.invoke(prese) ?: ha?.storico(prese).orEmpty() },
         nuvio = statoNuvio,
         azioniNuvio = azioniNuvio,
         opzioni = opzioni,

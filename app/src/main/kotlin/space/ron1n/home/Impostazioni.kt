@@ -23,9 +23,9 @@ enum class Principale(val nome: String) {
 enum class Home(val nome: String, val sotto: String) {
   CLASSICA("Classica", "Scene, dispositivi accesi, stanze e widget"),
   ENSO("Ensō", "Un cerchio a pennello che si chiude durante la giornata"),
-  ORIZZONTE("Orizzonte", "Sole e luna all'ora vera, le finestre si accendono con le stanze"),
-  TABELLONE("Tabellone", "I dispositivi a palette, come i treni in stazione"),
-  LAMA("Lama", "L'ora in grande, tagliata da una katana"),
+  ORIZZONTE("Orizzonte", "Un paesaggio nuovo ogni minuto, con il sole vero e le stanze alle finestre"),
+  MAREA("Marea", "Il consumo delle ultime 24 ore è un'onda, la barca è adesso"),
+  BENTO("Bentō", "Ora, meteo, consumi, dispositivi e widget in un solo sguardo"),
 }
 
 enum class Tema(val nome: String) {

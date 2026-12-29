@@ -116,9 +116,9 @@ Da approvare. Come Vetro chiaro, su sfondo scuro.
 
 ## Home alternative
 
-Si scelgono in Opzioni e prendono il posto della pagina Casa, in ogni tema. Le
-anteprime sono state disegnate prima dell'app: fa fede il codice
-(`ui/Home.kt`, `ui/Orizzonte.kt`, `ui/Tabellone.kt`).
+Si scelgono in Opzioni e prendono il posto della pagina Casa, in ogni tema. Fa
+fede il codice: `ui/Home.kt`, `ui/Orizzonte.kt`, `ui/Scenari.kt` e
+`ui/HomeWidget.kt`.
 
 ### Ensō
 
@@ -128,20 +128,21 @@ Il cerchio a pennello si chiude da mezzanotte a mezzanotte.
 
 ### Orizzonte
 
-Sole e luna seguono alba e tramonto veri; le finestre sono le stanze.
+Cinque scenari, uno al minuto tra quelli adatti all'ora: monte, mare, bambù,
+città e pagoda. Sole, luna e colori seguono alba e tramonto veri; le finestre
+sono le stanze.
 
-![Home Orizzonte, di notte](home-alternative/orizzonte-notte.webp)
+![Orizzonte in ron1n: alba, giorno, tramonto e notte](home-alternative/orizzonte-ron1n.webp)
 
-![Home Orizzonte, tema Vetro chiaro](home-alternative/orizzonte-vetro.webp)
+![Orizzonte in Vetro chiaro e scuro](home-alternative/orizzonte-vetro.webp)
 
-### Tabellone
+### Marea
 
-I dispositivi a palette, da toccare riga per riga.
+L'onda è il consumo delle ultime 24 ore, la barca è adesso. Sopra stanno ora,
+meteo e scene, in basso le prese che consumano di più e il robot.
 
-![Home Tabellone](home-alternative/tabellone.webp)
+![Il mare di Marea](home-alternative/marea.webp)
 
-### Lama
+### Bentō
 
-L'ora tagliata in due; a ogni minuto la lama ripassa.
-
-![Home Lama](home-alternative/lama.webp)
+Caselle con ora, meteo, scene, consumi, dispositivi e gli altri widget.
