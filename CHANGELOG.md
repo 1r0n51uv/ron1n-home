@@ -2,6 +2,10 @@
 
 ## 2026-12-29
 
+- Il gioco della PS5 e la sua copertina arrivano dalla console stessa, anche con
+  il profilo non in linea; PlayStation Network resta di riserva, e per livello e
+  trofei. I watt della console non finiscono tra i consumi delle prese
+  ([#15](https://github.com/1r0n51uv/ron1n-home/pull/15))
 - "Aggiungi un riquadro" mostra le carte in anteprima, con i dati di casa, divise
   in sezioni che si aprono e si chiudono
   ([#14](https://github.com/1r0n51uv/ron1n-home/pull/14))

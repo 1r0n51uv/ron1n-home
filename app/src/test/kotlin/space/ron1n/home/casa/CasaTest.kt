@@ -318,6 +318,59 @@ class CasaTest {
   }
 
   @Test
+  fun `il gioco lo dice la PS5, e PlayStation Network resta di riserva`() {
+    val registro =
+      registro(
+        elenco("[]"),
+        elenco("[]"),
+        oggetto(
+          """{"entities":[
+          {"ei":"media_player.ps5","pl":"playstation_network","di":"c","tk":"playstation"},
+          {"ei":"sensor.livello","pl":"playstation_network","di":"a","tk":"trophy_level"},
+          {"ei":"sensor.gioco","pl":"playstation_network","di":"a","tk":"now_playing"},
+          {"ei":"binary_sensor.plus","pl":"playstation_network","di":"a","tk":"ps_plus_status"},
+          {"ei":"sensor.ps5_game","pl":"mqtt","di":"p"},{"ei":"sensor.ps5_game_title_id","pl":"mqtt","di":"p","ec":1},
+          {"ei":"binary_sensor.ps5_ps5_exporter","pl":"mqtt","di":"p","ec":1},
+          {"ei":"sensor.ps5_power","pl":"mqtt","di":"p"}]}""",
+        ),
+      )
+    fun con(exporter: String, gioco: String, codice: String, copertina: String = codice, rete: String = "Vecchio") =
+      casa(
+        applica(
+          emptyMap(),
+          oggetto(
+            """{"a":{"media_player.ps5":{"s":"off","a":{"friendly_name":"PS5"}},"sensor.livello":{"s":"120","a":{}},
+            "sensor.gioco":{"s":"$rete","a":{}},"binary_sensor.ps5_ps5_exporter":{"s":"$exporter","a":{}},
+            "sensor.ps5_game":{"s":"$gioco","a":{}},"sensor.ps5_game_title_id":{"s":"$codice","a":{}},
+            "sensor.ps5_copertina":{"s":"$copertina","a":{"immagine":"/local/ps5/$copertina.png"}},
+            "sensor.ps5_power":{"s":"30","a":{"device_class":"power","unit_of_measurement":"W"}}}}""",
+          ),
+        ),
+        registro,
+      )
+    val inGioco = con("on", "Gioco", "PPSA00001")
+    assertEquals("Gioco", inGioco.console!!.gioco)
+    assertEquals("In gioco", inGioco.console.descrizione())
+    assertEquals("/local/ps5/PPSA00001.png#console · Gioco", inGioco.console.copertina)
+    assertEquals(120, inGioco.console.livello)
+    // I watt della console non sono una presa.
+    assertEquals(emptyList<Consumo>(), inGioco.consumi)
+    // La copertina del gioco di prima non vale per quello nuovo.
+    assertNull(con("on", "Gioco", "PPSA00001", copertina = "PPSA00002").console!!.copertina)
+    // Senza titolo vale quello della rete, altrimenti il codice.
+    assertEquals("Vecchio", con("on", "PPSA00001", "PPSA00001").console!!.gioco)
+    assertEquals("PPSA00001", con("on", "PPSA00001", "PPSA00001", rete = "unknown").console!!.gioco)
+    // Accesa senza giochi: quello che dice la rete è vecchio.
+    val ferma = con("on", "unknown", "unknown").console!!
+    assertNull(ferma.gioco)
+    assertEquals("Accesa", ferma.descrizione())
+    for (exporter in listOf("off", "unavailable")) assertEquals("Vecchio", con(exporter, "unavailable", "unavailable").console!!.gioco)
+    // Anche senza PlayStation Network.
+    val sola = applica(emptyMap(), oggetto("""{"a":{"binary_sensor.ps5_ps5_exporter":{"s":"on","a":{}},"sensor.ps5_game":{"s":"Gioco","a":{}},"sensor.ps5_game_title_id":{"s":"PPSA00001","a":{}}}}"""))
+    assertEquals("Gioco", casa(sola, Registro()).console!!.gioco)
+  }
+
+  @Test
   fun `chiede conferma solo per le entità con l'etichetta`() {
     val registro =
       registro(
