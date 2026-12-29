@@ -2,6 +2,11 @@
 
 ## 2026-12-29
 
+- Salvaschermo con venti paesaggi, sette nuovi: cervi nel bosco, vicolo sotto la
+  pioggia, fondale, drago tra le nuvole, bivacco, banco del ramen e gufo.
+  Persone, animali, case e alberi ridisegnati con più dettagli; niente passa più
+  sotto le scritte e il prato d'erba pesa meno
+  ([#10](https://github.com/1r0n51uv/ron1n-home/pull/10))
 - Dietro le carte di TV, Nuvio, PlayStation e PC c'è l'immagine sfocata del film,
   della serie o del gioco. Le immagini restano sul tablet: a dispositivi spenti,
   e dopo un riavvio, si vedono ancora l'ultima riproduzione, i titoli di Nuvio e

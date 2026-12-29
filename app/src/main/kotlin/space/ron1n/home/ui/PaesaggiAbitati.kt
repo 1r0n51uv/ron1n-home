@@ -18,10 +18,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Una finestrella di un palazzo lontano. */
-private class Luce(val dove: Offset, val forza: Float)
+internal class Luce(val dove: Offset, val forza: Float)
 
 /** Due file di palazzi: le stesse per chi le disegna e per chi ne accende le finestre. */
-private class Fila(seme: Long, val base: Float, minima: Float, massima: Float, quante: Float) {
+internal class Fila(seme: Long, val base: Float, minima: Float, massima: Float, quante: Float) {
   val palazzi = mutableListOf<Rect>()
   val antenne = mutableListOf<Offset>()
   val luci = mutableListOf<Luce>()
@@ -48,7 +48,7 @@ private class Fila(seme: Long, val base: Float, minima: Float, massima: Float, q
   }
 }
 
-private fun DrawScope.fila(f: Fila, colore: Color, stelle: Float) {
+internal fun DrawScope.fila(f: Fila, colore: Color, stelle: Float) {
   for (p in f.palazzi) drawRect(colore, p.topLeft, p.size)
   for (a in f.antenne) drawRect(colore, a - Offset(1.5f, 26f), Size(3f, 28f))
   // Una su cinque la accende e la spegne [luciVive].
@@ -139,14 +139,19 @@ internal object Citta : Paesaggio(finestreCasa(960f, 672f)) {
       if (t.mod(1.2f) < 0.15f) drawCircle(c.tinta, 6f, aereo + Offset(5f, 1f))
     } else {
       val p = (t / 90f + 0.3f).mod(1f)
-      sagoma("dirigibile", 1300 - p * 1560, 300f + sin(t * 0.4f) * 10, specchia = true, perno = Offset(95f, 45f))
+      // Scende prima di arrivare sotto le scritte.
+      sagoma("dirigibile", 1300 - p * 1560, 240 + 130 * dolce(((p - 0.2f) / 0.3f).coerceIn(0f, 1f)) + sin(t * 0.4f) * 10, specchia = true, perno = Offset(95f, 45f))
     }
   }
 
   override fun Palco.vivoDavanti() {
     luciVive(VICINI, 302)
-    evento(t, 16f, 7f, 13f)?.let { p -> sagoma("treno", -450 + p * (LARGA + 470), BINARI - 25) }
-    evento(t, 21f, 8f, 4f)?.let { p -> sagoma("treno", LARGA + 20 - p * (LARGA + 470), BINARI - 25) }
+    passa(47f, 12f, 0.78f, Persona(lerp(m.viva, c.neve, 0.15f), chiaro(m), Capo.CHIGNON, if (m.astro.sole) Porta.OMBRELLO else Porta.LANTERNA)) { suTerra(it) + 16 }
+    // I treni passano dietro la casa: si vedono a sinistra e a destra dei muri.
+    for (libero in listOf(Rect(0f, 0f, 770f, ALTA), Rect(1150f, 0f, LARGA, ALTA))) solo(libero) {
+      evento(t, 16f, 7f, 13f)?.let { p -> sagoma("treno", -450 + p * (LARGA + 470), BINARI - 25) }
+      evento(t, 21f, 8f, 4f)?.let { p -> sagoma("treno", LARGA + 20 - p * (LARGA + 470), BINARI - 25) }
+    }
   }
 }
 
@@ -158,10 +163,17 @@ internal object Pagoda : Paesaggio(List(5) { i -> Rect(Offset(960f - 38 + i * 4,
       "chioma" to
         Sagoma(300, 240) { m ->
           val caso = Caso(5)
-          repeat(150) {
-            val x = 150 + (caso.prossimo() - caso.prossimo()) * 122
-            val y = 100 + (caso.prossimo() - caso.prossimo()) * 80 + abs(x - 150) * 0.25f
-            drawCircle(lerp(m.viva, m.c.astro, caso.prossimo() * 0.3f), 9 + caso.prossimo() * 15, Offset(x, y), alpha = 0.55f + caso.prossimo() * 0.45f)
+          val buio = lerp(m.viva, m.c.terre[3], 0.45f)
+          // I rami, poi le foglie: prima quelle in ombra, sopra quelle al sole.
+          for ((x, y) in listOf(60f to 90f, 100f to 40f, 160f to 24f, 216f to 50f, 246f to 104f)) drawPath(fusto(listOf(Offset(150f, 232f), Offset((150 + x) / 2, (190 + y) / 2), Offset(x, y)), 6f, 3.4f, 1f), m.c.terre[3])
+          for (strato in 0..2) repeat(170) {
+            val x = 150 + (caso.prossimo() - caso.prossimo()) * 134
+            val y = 112 - strato * 11 + (caso.prossimo() - caso.prossimo()) * 84 + abs(x - 150) * 0.25f
+            val r = 6 + caso.prossimo() * 6
+            val giro = caso.prossimo() * 360
+            val tinta = lerp(lerp(buio, m.viva, strato / 2f), Colori.finestra, strato * 0.12f * caso.prossimo())
+            // La foglia d'acero, a cinque punte.
+            drawPath(curva(List(10) { k -> Offset(x, y) + Offset(if (k % 2 == 0) r * (if (k == 0) 1.15f else 1f) else r * 0.42f, 0f).girato(giro + k * 30f) }), tinta)
           }
         },
     )
@@ -230,11 +242,12 @@ internal object Pagoda : Paesaggio(List(5) { i -> Rect(Offset(960f - 38 + i * 4,
     evento(t, 30f, 21f, 22f)?.let { p ->
       val destra = volta(t, 30f, 22f) % 2 == 0
       val x = if (destra) 40 + p * 860 else 900 - p * 860
-      ronin(x, if (x in 350f..700f) suPonte(x) else 682f, x / 8.5f, destra, 0.8f)
+      ronin(x, if (x in 350f..700f) suPonte(x) else 682f, passoRonin(p * 860, 0.95f), destra, 0.95f)
     }
   }
 
   override fun Palco.vivoDavanti() {
+    passa(43f, 30f, 1.15f, Persona(lerp(c.neve, m.viva, 0.4f), lerp(m.viva, c.terre[2], 0.4f), Capo.CHIGNON, Porta.OMBRELLO)) { 762f }
     sagoma("chioma", 1064f, 340f, giro = sin(t * 0.7f) * 1.6f, perno = Offset(150f, 220f))
     for (i in 0 until 26) {
       val p = (t / (7 + sorte(i, 321) * 7) + sorte(i, 322)).mod(1f)
@@ -247,24 +260,7 @@ internal object Pagoda : Paesaggio(List(5) { i -> Rect(Offset(960f - 38 + i * 4,
 /** Un villaggio sotto la neve: i camini fumano, una volpe attraversa e di notte c'è l'aurora. */
 internal object Neve : Paesaggio(casolare(980f, 676f, 1f) + casolare(700f, 640f, 0.72f).take(1) + casolare(1190f, 636f, 0.6f).take(1)) {
   override val sagome =
-    mapOf(
-      "volpe" to
-        Sagoma(130, 70) { m ->
-          val pelo = lerp(m.viva, m.c.astro, 0.25f)
-          drawPath(morbida(40f, 34f, 66f, 28f, 92f, 30f, 98f, 46f, 70f, 52f, 44f, 50f), pelo)
-          // La testa bassa, con le orecchie.
-          drawPath(morbida(88f, 26f, 104f, 20f, 112f, 28f, 128f, 38f, 108f, 44f, 92f, 42f), pelo)
-          drawPath(triangolo(Offset(100f, 8f), Offset(94f, 26f), Offset(107f, 24f)), pelo)
-          drawPath(triangolo(Offset(109f, 10f), Offset(102f, 25f), Offset(114f, 27f)), pelo)
-          drawPath(morbida(104f, 36f, 128f, 38f, 108f, 45f, 94f, 46f), m.c.neve)
-          drawCircle(m.c.terre[3], 1.8f, Offset(111f, 31f))
-          drawCircle(m.c.terre[3], 2f, Offset(124f, 37.5f))
-        },
-      "coda" to
-        Sagoma(64, 40) { m ->
-          drawPath(morbida(62f, 18f, 40f, 4f, 12f, 8f, 2f, 22f, 22f, 32f, 46f, 28f), lerp(m.viva, m.c.astro, 0.25f))
-          drawPath(morbida(16f, 9f, 2f, 20f, 6f, 26f, 20f, 28f, 14f, 18f), m.c.neve)
-        },
+    SAGOME_VOLPE + mapOf(
       "aurora" to
         Sagoma(1500, 330) { m ->
           for (x in 0 until 1500 step 6) {
@@ -338,24 +334,18 @@ internal object Neve : Paesaggio(casolare(980f, 676f, 1f) + casolare(700f, 640f,
   override fun Palco.vivoDavanti() {
     fumo(Offset(1030f, 470f))
     fumo(Offset(728f, 500f), 7, 95f, 19f)
-    evento(t, 25f, 9f, 18f)?.let { p -> volpe(p, volta(t, 25f, 18f) % 2 == 0) }
+    evento(t, 25f, 9f, 18f)?.let { p -> passaVolpe(p, volta(t, 25f, 18f) % 2 == 0) }
+    passa(61f, 8f, 0.82f, Persona(lerp(c.terre[1], c.neve, 0.1f), m.viva, Capo.CAPPUCCIO, Porta.LANTERNA)) { suTerra(it) + 22 }
     if (!m.nevica) fiocchi(66)
   }
 
-  private fun Palco.volpe(p: Float, destra: Boolean) {
+  private fun Palco.passaVolpe(p: Float, destra: Boolean) {
     // A metà si ferma ad ascoltare.
-    val strada = if (p < 0.4f) p / 0.8f else if (p < 0.6f) 0.5f else (p - 0.2f) / 0.8f
-    val x = if (destra) -160 + strada * 1600 else 1440 - strada * 1600
-    val corre = p !in 0.4f..0.6f
-    val y = 712f - if (corre) abs(sin(strada * 60)) * 12 else 0f
-    val verso = if (destra) 1 else -1
-    for (i in 0..3) {
-      val da = Offset(x + verso * (if (i < 2) 26f else -16f), y + 14)
-      val passo = if (corre) sin(strada * 60 + i * 1.5f) * 17 else (i % 2) * 6f
-      drawLine(lerp(m.viva, c.terre[3], 0.55f), da, da + Offset(verso * passo, 24f), 5.5f, StrokeCap.Round)
-    }
-    sagoma("coda", x - 64 - if (destra) 24 else -24, y - 18, giro = sin(t * 5) * 9 * verso, perno = Offset(64f, 20f), specchia = !destra)
-    sagoma("volpe", x - 65, y - 34, specchia = !destra, perno = Offset(65f, 35f))
+    val strada = (if (p < 0.4f) p / 0.8f else if (p < 0.6f) 0.5f else (p - 0.2f) / 0.8f) * 1600
+    val corre = if (p in 0.4f..0.6f) 1 - sfuma((p - 0.4f) / 0.2f, 0.12f) else 1f
+    // Le orme restano per un po' nella neve.
+    for (i in 1..14) (strada - (strada.mod(26f)) - i * 26).let { o -> if (o > 0) drawOval(c.terre[1], Offset((if (destra) -160 + o else 1440 - o) - 3, 742f + (i % 2) * 4), Size(7f, 3.4f), alpha = 0.5f * (1 - i / 15f)) }
+    volpe(if (destra) -160 + strada else 1440 - strada, 744f, strada / 1.3f, destra, 1.3f, corre)
   }
 }
 
@@ -373,6 +363,7 @@ internal object Ferrovia : Paesaggio(finestreCasa(1010f, 640f, 0.72f)) {
 
   override val sagome =
     mapOf(
+      "seduto" to SAGOME_GATTO.getValue("seduto"),
       "treno" to
         Sagoma(870, 112) { m ->
           for (i in 0..2) {
@@ -457,9 +448,7 @@ internal object Ferrovia : Paesaggio(finestreCasa(1010f, 640f, 0.72f)) {
       val lontano = if (torna > 0) 1 - dolce(torna) else if (via > 0) dolce(via) else 0f
       if (lontano <= 0f) {
         val su = if (evento(t, 4f + i, 0.3f, i * 1.7f) != null) 4f else 0f
-        drawOval(c.terre[3], Offset(filo.x - 8, filo.y - 13 - su), Size(17f, 12f))
-        drawCircle(c.terre[3], 5f, Offset(filo.x + 6, filo.y - 14 - su))
-        drawLine(c.terre[3], Offset(filo.x - 7, filo.y - 6 - su), Offset(filo.x - 16, filo.y - 1 - su), 3f)
+        passero(filo.x, filo.y - su, evento(t, 9f + i, 4f, i * 2f) == null, 1.25f)
       } else {
         ala(filo + Offset(-(300 + i * 60f) * lontano, -(260 + i * 34f) * lontano - 8), 12f, sin(t * 15 + i), c.terre[3], 1 - lontano * lontano)
       }
@@ -467,6 +456,8 @@ internal object Ferrovia : Paesaggio(finestreCasa(1010f, 640f, 0.72f)) {
   }
 
   override fun Palco.vivoDavanti() {
+    persona(664f, 786f, 0f, true, 1.25f, Persona(m.viva, chiaro(m), Capo.CHIGNON, if (m.piove || m.nevica) Porta.OMBRELLO else Porta.FAGOTTO), cammina = 0f)
+    gattoSeduto(742f, 788f, 0.62f)
     // Lampeggia da poco prima a poco dopo.
     if ((t + SFASA + 2.5f).mod(OGNI) < PASSA + 3f) {
       val x = if (t.mod(1f) < 0.5f) 536f else 584f
@@ -498,17 +489,7 @@ internal object Lanterne : Paesaggio(List(5) { Rect(Offset(842f + it * 88, 556f)
         Sagoma(230, 130) { m ->
           val nero = m.c.terre[3]
           drawPath(morbida(2f, 88f, 60f, 106f, 160f, 106f, 228f, 82f, 196f, 122f, 120f, 128f, 40f, 124f), nero)
-          // Il barcaiolo con la pertica.
-          drawLine(nero, Offset(60f, 8f), Offset(24f, 126f), 3.5f, StrokeCap.Round)
-          drawPath(morbida(62f, 46f, 80f, 46f, 90f, 104f, 54f, 104f), nero)
-          drawLine(nero, Offset(68f, 56f), Offset(48f, 52f), 6f, StrokeCap.Round)
-          drawCircle(nero, 8f, Offset(70f, 38f))
-          drawPath(triangolo(Offset(70f, 18f), Offset(48f, 38f), Offset(92f, 38f)), nero)
-          // Chi guarda i fuochi.
-          for (x in listOf(120f, 150f)) {
-            drawPath(morbida(x - 11, 78f, x + 11, 78f, x + 16, 108f, x - 16, 108f), nero)
-            drawCircle(nero, 8.5f, Offset(x, 70f))
-          }
+          drawPath(tratto(6f, 90f, 60f, 107f, 160f, 107f, 224f, 86f), lerp(m.c.terre[2], Colori.finestra, 0.3f), style = Stroke(2.4f))
           drawRect(Colori.finestra, Offset(190f, 66f), Size(13f, 18f))
           drawLine(nero, Offset(196f, 66f), Offset(196f, 100f), 2.5f)
         },
@@ -572,7 +553,13 @@ internal object Lanterne : Paesaggio(List(5) { Rect(Offset(842f + it * 88, 556f)
       }
     }
     val p = (t / 95f + 0.45f).mod(1f)
-    sagoma("barca", -240 + p * 1560, 598f + sin(t) * 2, giro = sin(t * 0.7f) * 1.2f, perno = Offset(115f, 110f))
+    // Il barcaiolo spinge con la pertica; gli altri due stanno seduti a guardare i fuochi.
+    a(-125 + p * 1560, 708f + sin(t) * 2, giro = sin(t * 0.7f) * 1.2f) {
+      persona(4f, 34f, 0f, true, 0.8f, Persona(m.viva, chiaro(m), Capo.CHIGNON), cammina = 0f)
+      persona(38f, 34f, 0f, true, 0.82f, Persona(lerp(c.terre[0], c.neve, 0.3f), m.viva, Capo.CORTO), cammina = 0f)
+      persona(-62f, 4f, 2f * sin(t * 0.9f), true, 0.86f, Persona(lerp(c.terre[1], c.neve, 0.12f), m.viva, Capo.PAGLIA, Porta.BASTONE, lungo = false), cammina = 0.3f)
+      sagoma("barca", -115f, -110f)
+    }
   }
 }
 
@@ -668,7 +655,7 @@ internal object Faro : Paesaggio(finestreCasa(1140f, 588f, 0.5f)) {
     // I gabbiani intorno alla torre.
     if (m.astro.sole) for (i in 0..4) {
       val g = t * (0.32f + sorte(i, 391) * 0.2f) + i * 1.9f
-      ala(Offset(880 + cos(g) * (170 + i * 26), 300 + i * 26 + sin(g) * 52), 13f, 0.35f + 0.65f * sin(t * 5 + i), c.neve, 0.95f)
+      gabbiano(880 + cos(g) * (170 + i * 26), 300 + i * 26 + sin(g) * 52, sin(g) < 0, 1.6f, i * 0.23f)
     }
   }
 }
@@ -679,27 +666,7 @@ internal object Tetti : Paesaggio(List(5) { Rect(Offset(1010f + (it % 3) * 78, 3
   private val LONTANI = Fila(23, 560f, 60f, 250f, 0.3f)
 
   override val sagome =
-    mapOf(
-      "gatto" to
-        Sagoma(110, 70) { m ->
-          val nero = m.c.terre[3]
-          drawPath(morbida(18f, 34f, 46f, 26f, 76f, 30f, 82f, 46f, 60f, 52f, 26f, 52f), nero)
-          drawPath(morbida(70f, 16f, 90f, 12f, 104f, 22f, 100f, 38f, 80f, 40f, 70f, 32f), nero)
-          drawPath(triangolo(Offset(74f, 2f), Offset(72f, 20f), Offset(86f, 14f)), nero)
-          drawPath(triangolo(Offset(98f, 2f), Offset(88f, 14f), Offset(102f, 20f)), nero)
-          for (x in listOf(84f, 95f)) drawCircle(Colori.finestra, 2.4f, Offset(x, 24f))
-          drawLine(m.viva, Offset(74f, 37f), Offset(88f, 41f), 4f, StrokeCap.Round)
-        },
-      "seduto" to
-        Sagoma(80, 100) { m ->
-          val nero = m.c.terre[3]
-          drawPath(morbida(34f, 38f, 54f, 36f, 64f, 70f, 66f, 100f, 18f, 100f, 18f, 72f), nero)
-          drawPath(morbida(32f, 18f, 48f, 12f, 66f, 20f, 66f, 38f, 48f, 44f, 32f, 36f), nero)
-          drawPath(triangolo(Offset(33f, 2f), Offset(32f, 24f), Offset(46f, 15f)), nero)
-          drawPath(triangolo(Offset(64f, 2f), Offset(52f, 15f), Offset(66f, 24f)), nero)
-          for (x in listOf(43f, 56f)) drawCircle(Colori.finestra, 2.6f, Offset(x, 27f))
-          drawLine(m.viva, Offset(37f, 43f), Offset(60f, 43f), 4f, StrokeCap.Round)
-        },
+    SAGOME_GATTO + mapOf(
       "maglia" to
         Sagoma(70, 80) { m -> drawPath(tela(14f, 4f, 56f, 4f, 70f, 22f, 58f, 32f, 54f, 26f, 54f, 76f, 16f, 76f, 16f, 26f, 12f, 32f, 0f, 22f), lerp(m.c.neve, m.c.terre[1], 0.25f)) },
       "telo" to
@@ -783,7 +750,7 @@ internal object Tetti : Paesaggio(List(5) { Rect(Offset(1010f + (it % 3) * 78, 3
       sagoma(cosa, 636f + i * 84, 454f + (if (i == 1) 6 else 3), giro = sin(t * 1.3f + i * 0.9f) * 6 + sin(t * 2.9f + i) * 2, perno = Offset(35f, 2f))
     }
     insegna()
-    gatto()
+    ronda()
     fumo(Offset(1110f, 316f), 6, 100f, 20f, 0.35f)
   }
 
@@ -812,7 +779,7 @@ internal object Tetti : Paesaggio(List(5) { Rect(Offset(1010f + (it % 3) * 78, 3
   }
 
   /** Cammina, si siede a guardare, poi torna indietro. */
-  private fun Palco.gatto() {
+  private fun Palco.ronda() {
     val giro = 40f
     val g = t.mod(giro)
     val (x, verso) =
@@ -822,29 +789,7 @@ internal object Tetti : Paesaggio(List(5) { Rect(Offset(1010f + (it % 3) * 78, 3
         g < 32 -> 706 + (g - 20) * 42 to 1
         else -> 1210f to 0
       }
-    fun coda(da: Offset, lato: Int, su: Float) {
-      val onda = sin(t * 2.2f) * 12
-      val p =
-        Path().apply {
-          moveTo(da.x, da.y)
-          cubicTo(da.x + lato * 26, da.y - su * 0.1f, da.x + lato * 22 + onda * 0.4f, da.y - su * 0.7f, da.x + lato * 34 + onda, da.y - su)
-        }
-      drawPath(p, c.terre[3], style = Stroke(7f, cap = StrokeCap.Round))
-    }
-    val y = COLMO - 8
-    if (verso == 0) {
-      coda(Offset(x - 14, y - 6), -1, 26f)
-      sagoma("seduto", x - 40, y - 99)
-      // Gli occhi si chiudono.
-      if (evento(t, 3.7f, 0.18f) != null) for (o in listOf(43f, 56f)) drawCircle(c.terre[3], 3.6f, Offset(x - 40 + o, y - 72))
-    } else {
-      coda(Offset(x - verso * 34, y - 30), -verso, 44f)
-      for (i in 0..3) {
-        val da = Offset(x + verso * (if (i < 2) 20f else -26f), y - 22)
-        val passo = t * 7 + i * PI.toFloat() / 2 * (if (i < 2) 1 else 3)
-        drawLine(c.terre[3], da, Offset(da.x + verso * sin(passo) * 9, y - maxOf(0f, cos(passo)) * 5), 7f, StrokeCap.Round)
-      }
-      sagoma("gatto", x - 55, y - 66 + abs(sin(t * 7)) * 1.5f, specchia = verso < 0, perno = Offset(55f, 35f))
-    }
+    val y = COLMO - 7
+    if (verso == 0) gattoSeduto(x, y, 1.05f) else gatto(x, y, g.mod(20f) * 42 / 1.15f, verso > 0, 1.15f)
   }
 }
