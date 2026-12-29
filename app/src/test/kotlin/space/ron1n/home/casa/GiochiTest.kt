@@ -3,6 +3,7 @@ package space.ron1n.home.casa
 import java.io.File
 import java.nio.file.Files
 import java.time.Instant
+import kotlin.time.Duration
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -95,7 +96,7 @@ class GiochiTest {
   @Test
   fun `le copertine restano sul tablet se si sa di cosa sono`() = runBlocking {
     val cartella: File = Files.createTempDirectory("immagini").toFile()
-    val immagini = Immagini(cartella, massimo = 2)
+    val immagini = Immagini(cartella, massimo = 2, attesa = Duration.ZERO)
     var scaricate = 0
     val scarica: suspend (String) -> ByteArray? = { scaricate++; byteArrayOf(1, 2) }
     assertNull(immagini.leggi("https://esempio.it/a") { null })
@@ -106,6 +107,9 @@ class GiochiTest {
     assertEquals(3, scaricate)
     for (n in 1..4) immagini.leggi("https://esempio.it/$n", scarica)
     assertEquals(2, cartella.listFiles()!!.size)
+    // Un intoppo passeggero non fa perdere la copertina.
+    var intoppi = 2
+    assertArrayEquals(byteArrayOf(3), immagini.leggi("https://esempio.it/intoppo") { if (intoppi-- > 0) null else byteArrayOf(3) })
     // Quelle di Home Assistant cambiano chiave, ma il contenuto è lo stesso.
     val copertina = "/api/image_proxy/x?token=1".di("console · Gioco")
     immagini.leggi(copertina, scarica)

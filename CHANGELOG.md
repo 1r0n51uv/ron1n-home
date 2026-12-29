@@ -2,6 +2,9 @@
 
 ## 2026-12-29
 
+- Se una copertina non si scarica subito, l'app riprova: il gioco della
+  PlayStation a volte si vede per un minuto solo
+  ([#13](https://github.com/1r0n51uv/ron1n-home/pull/13))
 - Salvaschermo con venti paesaggi, sette nuovi: cervi nel bosco, vicolo sotto la
   pioggia, fondale, drago tra le nuvole, bivacco, banco del ramen e gufo.
   Persone, animali, case e alberi ridisegnati con più dettagli; niente passa più
