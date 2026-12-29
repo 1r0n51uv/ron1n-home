@@ -16,7 +16,13 @@ private const val FINITO = 0.9
 data class Profilo(val numero: Int, val nome: String)
 
 /** Un titolo da riprendere, pronto da mostrare. */
-data class Titolo(val id: String, val nome: String, val dettaglio: String, val locandina: String?, val percento: Int)
+data class Titolo(val id: String, val nome: String, val dettaglio: String, val locandina: String?, val percento: Int) {
+  /** La TV riconosce i titoli solo dall'id IMDb. */
+  val riproducibile
+    get() = IMDB.matches(id)
+}
+
+private val IMDB = Regex("tt[0-9]{5,12}")
 
 /** Dove si è arrivati, in millisecondi: Nuvio non conserva il nome. */
 internal data class Visione(

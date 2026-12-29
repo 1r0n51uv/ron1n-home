@@ -408,7 +408,7 @@ private fun CartaPc(p: Posto, pc: ConsolePc, d: DatiBento, modifier: Modifier) {
 
 @Composable
 private fun CartaNuvio(p: Posto, stato: StatoNuvio, d: DatiBento, modifier: Modifier) {
-  if (p.alta > 1 && p.larga > 1) return WidgetNuvio(stato, d.immagine, d.onNuvio, modifier, scorre = true)
+  if (p.alta > 1 && p.larga > 1) return WidgetNuvio(stato, d.immagine, d.onNuvio, modifier, scorre = true, onRiproduci = d.casa.riproduceSu?.let { tv -> { d.comandi.riproduci(it, tv) } })
   val primo = (stato as? StatoNuvio.Collegato)?.titoli?.firstOrNull()
   Essenziale(
     p,
@@ -419,7 +419,9 @@ private fun CartaNuvio(p: Posto, stato: StatoNuvio, d: DatiBento, modifier: Modi
     onClick = d.onNuvio,
     inizio = if (primo != null && (p.larga > 1 || p.alta > 1)) ({ Copertina(primo.locandina, d.immagine, larga = 44.dp, alta = 64.dp) }) else null,
   ) {
-    if (primo != null) BasicText("${primo.percento}%", style = numeri(18.sp))
+    val tv = d.casa.riproduceSu
+    if (primo != null && tv != null && primo.riproducibile) Tondo(R.drawable.ic_riprendi, "Riprendi ${primo.nome} sulla TV", lato = 52.dp) { d.comandi.riproduci(primo, tv) }
+    else if (primo != null) BasicText("${primo.percento}%", style = numeri(18.sp))
   }
 }
 

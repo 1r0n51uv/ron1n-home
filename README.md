@@ -53,6 +53,12 @@ Una TV che da spenta esce dalla rete si accende dal pannello solo se in Home
 Assistant c'è uno script che sa svegliarla, chiamato `script.accendi_` e il nome
 della sua entità. Con una TV sola va bene anche `script.accendi_tv`.
 
+Il titolo di quello che va in onda e il tasto per far ripartire "Continua a
+guardare" sulla TV vengono da [ron1n tvOS](https://github.com/1r0n51uv/ron1n-tvOS),
+attraverso `sensor.tv_in_onda` e `script.tv_riproduci` di Home Assistant: si
+installano dal repo `ron1n`, in `infra/homeassistant`. Delle altre app della TV si
+vede solo il nome.
+
 ## Aggiornamenti
 
 L'app controlla ogni giorno la cartella `www/ron1n-casa` della configurazione di

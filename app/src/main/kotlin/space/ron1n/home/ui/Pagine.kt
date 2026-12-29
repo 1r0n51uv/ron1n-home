@@ -104,7 +104,7 @@ fun PaginaCasa(
         for (r in casa.dispositivi.filter { it.tipo == Tipo.ROBOT }) WidgetRobot(r, comandi)
         if (casa.consumi.isNotEmpty()) WidgetConsumi(oggi, problemaConsumi, onConsumi)
         if (casa.automazioni.isNotEmpty()) WidgetAutomazioni(casa.automazioni, casa.sole, comandi)
-        if (nuvio != null) WidgetNuvio(nuvio, immagine, onNuvio)
+        if (nuvio != null) WidgetNuvio(nuvio, immagine, onNuvio, onRiproduci = casa.riproduceSu?.let { tv -> { comandi.riproduci(it, tv) } })
         casa.console?.takeIf { it.gioco == null }?.let { WidgetConsole(it, immagine) }
         casa.pc?.takeIf { !it.inGioco }?.let { WidgetPc(it, immagine) }
         casa.ron1nos?.let { WidgetRon1nos(it) }

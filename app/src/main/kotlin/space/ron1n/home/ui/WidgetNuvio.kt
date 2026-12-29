@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import space.ron1n.home.R
 import space.ron1n.home.nuvio.Profilo
 import space.ron1n.home.nuvio.StatoNuvio
 import space.ron1n.home.nuvio.Titolo
@@ -21,9 +22,9 @@ import space.ron1n.home.nuvio.Titolo
 /** Quello che si può fare con l'account Nuvio dal pannello. */
 class AzioniNuvio(val collega: () -> Unit, val annulla: () -> Unit, val scegli: (Profilo) -> Unit, val scollega: () -> Unit)
 
-/** "Continua a guardare" di Nuvio (HOME-015). Toccandolo si apre il collegamento all'account. */
+/** "Continua a guardare" di Nuvio (HOME-015). Toccandolo si apre il collegamento all'account; [onRiproduci] riprende un titolo sulla TV. */
 @Composable
-fun WidgetNuvio(stato: StatoNuvio, immagine: suspend (String) -> ByteArray?, onApri: () -> Unit, modifier: Modifier = Modifier, scorre: Boolean = false) {
+fun WidgetNuvio(stato: StatoNuvio, immagine: suspend (String) -> ByteArray?, onApri: () -> Unit, modifier: Modifier = Modifier, scorre: Boolean = false, onRiproduci: ((Titolo) -> Unit)? = null) {
   Scheda(modifier.toccabile(28.dp, "Nuvio", onClick = onApri), scorre) {
     val titoli = (stato as? StatoNuvio.Collegato)?.titoli
     Column {
@@ -38,12 +39,12 @@ fun WidgetNuvio(stato: StatoNuvio, immagine: suspend (String) -> ByteArray?, onA
         }
       if (sotto != null) BasicText(sotto, style = testo(15.sp, Colori.tenue))
     }
-    for (t in titoli.orEmpty()) RigaTitolo(t, immagine)
+    for (t in titoli.orEmpty()) RigaTitolo(t, immagine, onRiproduci?.takeIf { t.riproducibile }?.let { { it(t) } })
   }
 }
 
 @Composable
-private fun RigaTitolo(titolo: Titolo, immagine: suspend (String) -> ByteArray?) {
+private fun RigaTitolo(titolo: Titolo, immagine: suspend (String) -> ByteArray?, onRiproduci: (() -> Unit)?) {
   Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
     // Una locandina è 2:3: tagliata a quadrato perde il titolo.
     Copertina(titolo.locandina, immagine, larga = 48.dp)
@@ -52,6 +53,7 @@ private fun RigaTitolo(titolo: Titolo, immagine: suspend (String) -> ByteArray?)
       BasicText(titolo.dettaglio, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
       Avanzamento(titolo.percento, Modifier.padding(top = 8.dp))
     }
+    if (onRiproduci != null) Tondo(R.drawable.ic_riprendi, "Riprendi ${titolo.nome} sulla TV", lato = 48.dp, onClick = onRiproduci)
   }
 }
 
