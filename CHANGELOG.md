@@ -2,6 +2,11 @@
 
 ## 2026-12-29
 
+- Dietro le carte di TV, Nuvio, PlayStation e PC c'è l'immagine sfocata del film,
+  della serie o del gioco. Le immagini restano sul tablet: a dispositivi spenti,
+  e dopo un riavvio, si vedono ancora l'ultima riproduzione, i titoli di Nuvio e
+  l'ultimo gioco
+  ([#12](https://github.com/1r0n51uv/ron1n-home/pull/12))
 - Cosa va in onda sulla TV, con copertina, tempo e comandi: pausa, 10 secondi
   indietro o avanti e volume. I titoli di "Continua a guardare" ripartono sulla TV
   con un tocco, anche se è spenta

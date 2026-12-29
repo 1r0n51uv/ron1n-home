@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -91,12 +92,13 @@ private fun neutro(fondo: Color, segno: Color): ColorMatrix {
   )
 }
 
-fun Modifier.vetro(raggio: Dp = 28.dp, fondo: Color = Colori.vetro): Modifier {
+/** Con uno [sfondo] sotto il riflesso c'è l'immagine sfocata invece del vetro. */
+fun Modifier.vetro(raggio: Dp = 28.dp, fondo: Color = Colori.vetro, sfondo: Sfondo? = null): Modifier {
   val forma = RoundedCornerShape(raggio)
   val tema = Colori.tema
   // Sulle superfici piene il riflesso non si vedrebbe.
   val riflesso = if (tema.riflesso.alpha > 0f && fondo.alpha < 0.9f) Modifier.background(Brush.verticalGradient(0f to tema.riflesso, 0.5f to tema.riflesso.copy(alpha = 0f))) else Modifier
-  return clip(forma).background(fondo).then(riflesso).border(1.dp, Brush.linearGradient(tema.bordo), forma)
+  return clip(forma).background(fondo).then(if (sfondo != null) Modifier.drawBehind { with(sfondo) { disegna() } } else Modifier).then(riflesso).border(1.dp, Brush.linearGradient(tema.bordo), forma)
 }
 
 @Composable

@@ -91,7 +91,7 @@ fun predefinita(casa: Casa, conNuvio: Boolean = false): List<Posto> {
     ) + casa.dispositivi.filter { it.tipo != Tipo.ROBOT }.take(8).mapIndexed { i, d -> posto(TipoWidget.DISPOSITIVO, 2 + i % 2, sotto + i / 2, d.id) }
   val altri =
     listOfNotNull(
-      TipoWidget.LETTORE.takeIf { casa.lettori.isNotEmpty() },
+      TipoWidget.LETTORE.takeIf { casa.lettori.isNotEmpty() || casa.ultimoVisto != null },
       TipoWidget.CONSOLE.takeIf { casa.console != null },
       TipoWidget.PC.takeIf { casa.pc != null },
       TipoWidget.NUVIO.takeIf { conNuvio },

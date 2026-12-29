@@ -52,12 +52,16 @@ import space.ron1n.home.casa.HomeAssistant
 import space.ron1n.home.casa.Immagini
 import space.ron1n.home.casa.Rete
 import space.ron1n.home.casa.Storico
+import space.ron1n.home.casa.copertine
 import space.ron1n.home.casa.entra
 import space.ron1n.home.casa.leggiRicordo
 import space.ron1n.home.casa.scriviRicordo
 import space.ron1n.home.nuvio.AccessoNuvio
 import space.ron1n.home.nuvio.Nuvio
 import space.ron1n.home.nuvio.ServizioNuvio
+import space.ron1n.home.nuvio.StatoNuvio
+import space.ron1n.home.nuvio.leggiTitoli
+import space.ron1n.home.nuvio.scrivi
 import space.ron1n.home.ui.AccessoCasa
 import space.ron1n.home.ui.AzioniNuvio
 import space.ron1n.home.ui.AzioniTablet
@@ -72,7 +76,12 @@ import space.ron1n.home.ui.adesso
 import space.ron1n.home.ui.toccabile
 
 /** Una casa inventata, con i comandi che la cambiano: serve solo alle prove. */
-class Finta(val casa: StateFlow<Casa>, val storico: suspend (List<Consumo>) -> Map<String, Storico>, val chiama: Chiama)
+class Finta(
+  val casa: StateFlow<Casa>,
+  val storico: suspend (List<Consumo>) -> Map<String, Storico>,
+  val immagine: suspend (String) -> ByteArray?,
+  val chiama: Chiama,
+)
 
 /** Perché si chiede il PIN. */
 private enum class Scopo(val aiuto: String) {
@@ -198,9 +207,23 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
   val nuvio = remember {
     ServizioNuvio(BuildConfig.NUVIO_URL, BuildConfig.NUVIO_CHIAVE)
       .takeIf { it.indirizzo.isNotEmpty() && it.chiave.isNotEmpty() }
-      ?.let { Nuvio(it, preferenze.nuvio) { nuovo -> preferenze.nuvio = nuovo } }
+      ?.let {
+        Nuvio(
+          it,
+          preferenze.nuvio,
+          ricordati = leggiTitoli(preferenze.getString("nuvioTitoli", null)),
+          onTitoli = { titoli -> preferenze.edit { putString("nuvioTitoli", titoli?.scrivi()) } },
+        ) { nuovo ->
+          preferenze.nuvio = nuovo
+        }
+      }
   }
   val statoNuvio = nuvio?.stato?.collectAsState()?.value
+  val immagine: suspend (String) -> ByteArray? = { percorso -> finta?.immagine?.invoke(percorso) ?: ha?.let { immagini.leggi(percorso, it::immagine) } }
+
+  // Subito, non quando si guarda la carta: a dispositivo spento il suo indirizzo potrebbe non valere più.
+  val daSalvare = casa.copertine() + (statoNuvio as? StatoNuvio.Collegato)?.titoli.orEmpty().mapNotNull { it.locandina }
+  LaunchedEffect(daSalvare, rete == Rete.COLLEGATO) { daSalvare.forEach { immagine(it) } }
   // Qui e non nella schermata: il codice resta valido anche se il pannello si blocca.
   val ambito = rememberCoroutineScope()
   val azioniNuvio =
@@ -269,7 +292,7 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
         casa,
         rete,
         chiama = chiama,
-        immagine = { percorso -> ha?.let { immagini.leggi(percorso, it::immagine) } },
+        immagine = immagine,
         storico = { prese -> finta?.storico?.invoke(prese) ?: ha?.storico(prese).orEmpty() },
         nuvio = statoNuvio,
         azioniNuvio = azioniNuvio,

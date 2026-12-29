@@ -75,7 +75,20 @@ fun ConsolePc.descrizione(): String =
  * gioco, copertina, livello, trofei e ore. PlayStation Network spesso non
  * risponde per decine di minuti, e a console spenta non dice più il gioco.
  */
-fun Casa.ricordando(prima: Casa): Casa = copy(console = console?.ricordando(prima.console), pc = pc?.ricordando(prima.pc) ?: prima.pc?.spento())
+fun Casa.ricordando(prima: Casa): Casa =
+  copy(
+    console = console?.ricordando(prima.console),
+    pc = pc?.ricordando(prima.pc) ?: prima.pc?.spento(),
+    ultimoVisto = lettori.firstNotNullOfOrNull { it.daRicordare() } ?: prima.ultimoVisto,
+  )
+
+/** Null se manca il titolo o un'immagine che si possa salvare. */
+private fun Lettore.daRicordare(): UltimoVisto? {
+  return UltimoVisto(id, nome, titolo ?: return null, sotto, copertina?.takeIf { nomeImmagine(it) != null } ?: return null)
+}
+
+/** Le immagini da tenere sul tablet, anche se nessuno sta guardando la carta che le mostra. */
+fun Casa.copertine(): List<String> = listOfNotNull(ultimoVisto?.copertina, console?.ultimo?.copertina) + pc?.giochi.orEmpty().mapNotNull { it.copertina }
 
 private fun Console.ricordando(prima: Console?): Console {
   // Il gioco di adesso, con la copertina di prima se per un attimo manca.
@@ -123,6 +136,15 @@ fun Casa.scriviRicordo(): String =
           }
         }
       }
+      ultimoVisto?.let { v ->
+        putJsonObject("visto") {
+          put("id", v.id)
+          put("nome", v.nome)
+          put("titolo", v.titolo)
+          put("sotto", v.sotto)
+          put("copertina", v.copertina)
+        }
+      }
     }
     .toString()
 
@@ -143,5 +165,10 @@ fun leggiRicordo(testo: String?): Casa {
         )
       },
     pc = dati.oggetto("pc")?.let { pc("spenta", it) },
+    ultimoVisto = dati.oggetto("visto")?.let(::visto),
   )
+}
+
+private fun visto(v: JsonObject): UltimoVisto? {
+  return UltimoVisto(v.testo("id") ?: return null, v.testo("nome") ?: return null, v.testo("titolo") ?: return null, v.testo("sotto"), v.testo("copertina") ?: return null)
 }

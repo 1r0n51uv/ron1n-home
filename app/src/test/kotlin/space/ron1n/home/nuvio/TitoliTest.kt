@@ -81,4 +81,13 @@ class TitoliTest {
       profili(json("""[{"profile_index":2,"name":""},{"profile_index":1,"name":"Casa"}]""")),
     )
   }
+
+  @Test
+  fun `i titoli restano sul tablet finché Nuvio non risponde`() {
+    val titoli = listOf(Titolo("tt1", "Film", "mancano 25 min", "https://esempio.it/a.jpg", 50), Titolo("tt2", "Serie", "S1 E2", null, 3))
+    assertEquals(titoli, leggiTitoli(titoli.scrivi()))
+    assertEquals(emptyList<Titolo>(), leggiTitoli(emptyList<Titolo>().scrivi()))
+    assertNull(leggiTitoli(null))
+    assertNull(leggiTitoli("rotto"))
+  }
 }
