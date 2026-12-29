@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import space.ron1n.home.Aggiornamento
 import space.ron1n.home.Aspetti
 import space.ron1n.home.BuildConfig
+import space.ron1n.home.Home
 import space.ron1n.home.Impostazioni
 import space.ron1n.home.Principale
 import space.ron1n.home.Tema
@@ -29,14 +30,22 @@ class AzioniTablet(
   val controlla: () -> Unit,
   val installa: () -> Unit,
   val cambiaAccesso: () -> Unit,
+  /** Chiede il PIN di adesso per spegnerlo, o ne fa scegliere uno per accenderlo. */
+  val chiediPin: (Boolean) -> Unit,
 )
 
 /** Le scelte del pannello (HOME-011, HOME-012): valgono subito. */
 @Composable
-fun PaginaOpzioni(opzioni: Impostazioni, aggiornamento: Aggiornamento, azioni: AzioniTablet) {
+fun PaginaOpzioni(opzioni: Impostazioni, aggiornamento: Aggiornamento, azioni: AzioniTablet, anteprima: @Composable (Home) -> Unit) {
   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
     Voce("Schermata principale", "Quella con cui si apre il pannello") {
       for (p in Principale.entries) Scelta(p.nome, opzioni.principale == p) { opzioni.principale = p }
+    }
+    Scheda {
+      Titolo("Home", if (opzioni.principale == Principale.CASA) opzioni.home.sotto else "${opzioni.home.sotto} · la trovi nella pagina Casa")
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        for (h in Home.entries) AnteprimaHome(h, opzioni.home == h, Modifier.weight(1f), { opzioni.home = h }) { anteprima(h) }
+      }
     }
     Voce("Tema", if (opzioni.tema == Tema.RON1N) "Nero e rosso, sempre scuro" else "Riquadri di vetro su sfondo colorato") {
       for (t in Tema.entries) Scelta(t.nome, opzioni.tema == t) { opzioni.tema = t }
@@ -46,12 +55,15 @@ fun PaginaOpzioni(opzioni: Impostazioni, aggiornamento: Aggiornamento, azioni: A
         for (a in Aspetti.entries) Scelta(a.nome, opzioni.aspetto == a) { opzioni.aspetto = a }
       }
     }
-    Voce("Luminosità di notte", "Dalle 23 alle 7 lo schermo bloccato si abbassa") {
+    Voce("PIN", if (opzioni.pin) "Lo chiede dopo 2 minuti senza tocchi" else "Chiunque sia davanti al tablet comanda la casa") {
+      Interruttore(opzioni.pin, "PIN") { azioni.chiediPin(!opzioni.pin) }
+    }
+    Voce("Luminosità di notte", "Dalle 23 alle 7, dopo 2 minuti senza tocchi, lo schermo si abbassa") {
       Interruttore(opzioni.notte, "Luminosità di notte") { opzioni.notte = !opzioni.notte }
     }
     Voce(
       "Tablet dedicato",
-      if (azioni.proprietaria) "Parte all'accensione e senza PIN non si esce"
+      if (azioni.proprietaria) "Parte all'accensione e da qui non si esce"
       else "Parte all'accensione e il tasto Home torna qui, dopo averlo scelto nelle impostazioni del tablet",
     ) {
       Interruttore(opzioni.dedicato, "Tablet dedicato") { azioni.dedica(!opzioni.dedicato) }

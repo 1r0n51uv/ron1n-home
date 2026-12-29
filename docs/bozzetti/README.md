@@ -113,3 +113,36 @@ Da approvare. Come Vetro chiaro, su sfondo scuro.
 ![Vetro scuro, schermata Widget](vetro-scuro/5-griglia-widget.webp)
 
 [Sorgente SVG](vetro-scuro/5-griglia-widget.svg)
+
+## Home alternative
+
+Si scelgono in Opzioni e prendono il posto della pagina Casa, in ogni tema. Fa
+fede il codice: `ui/Home.kt`, `ui/Orizzonte.kt`, `ui/Scenari.kt` e
+`ui/HomeWidget.kt`.
+
+### Ensō
+
+Il cerchio a pennello si chiude da mezzanotte a mezzanotte.
+
+![Home Ensō](home-alternative/enso.webp)
+
+### Orizzonte
+
+Cinque scenari, uno al minuto tra quelli adatti all'ora: monte, mare, bambù,
+città e pagoda. Sole, luna e colori seguono alba e tramonto veri; le finestre
+sono le stanze.
+
+![Orizzonte in ron1n: alba, giorno, tramonto e notte](home-alternative/orizzonte-ron1n.webp)
+
+![Orizzonte in Vetro chiaro e scuro](home-alternative/orizzonte-vetro.webp)
+
+### Marea
+
+L'onda è il consumo delle ultime 24 ore, la barca è adesso. Sopra stanno ora,
+meteo e scene, in basso le prese che consumano di più e il robot.
+
+![Il mare di Marea](home-alternative/marea.webp)
+
+### Bentō
+
+Caselle con ora, meteo, scene, consumi, dispositivi e gli altri widget.

@@ -11,8 +11,10 @@ dell'interfaccia in italiano.
   direttamente. Vale anche per cursori, trascinamenti e pressioni lunghe.
 - **Le prove si fanno sul tablet vero**, mai su emulatori: Samsung SM-T595,
   Android 10, 1280 × 800 dp in orizzontale. Si usa la versione di prova
-  (`./gradlew assembleDebug`), che sta accanto a quella vera e non chiede il
-  PIN. La release lo chiede sempre.
+  (`./gradlew assembleDebug`), che sta accanto a quella vera e parte con il
+  PIN spento. La release parte con il PIN acceso; si spegne in Opzioni.
+  `Dimostrazione` (solo nella prova) apre il pannello con una casa inventata:
+  per provare le schermate senza accesso e senza comandare niente.
 - Temi e bozzetti in `docs/bozzetti`. Colori e caratteri solo dai token in
   `ui/Tema.kt`; il rosso è un segnale, per l'azione principale e i problemi.
 - Testi brevi e calmi, niente punti esclamativi né emoji. Separatore `·`.

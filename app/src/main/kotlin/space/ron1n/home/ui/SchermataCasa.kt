@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import space.ron1n.home.Aggiornamento
+import space.ron1n.home.Home
 import space.ron1n.home.Impostazioni
 import space.ron1n.home.Principale
 import space.ron1n.home.R
@@ -121,6 +122,29 @@ fun SchermataCasa(
     }
   val salva = { nuovi: List<Posto> -> opzioni.griglia = nuovi.scrivi().ifEmpty { VUOTA } }
 
+  val installa = azioniTablet.installa.takeIf { aggiornamento is Aggiornamento.Disponibile }
+  val home: @Composable (Home) -> Unit = { quale ->
+    HomeAlternativa(
+      quale,
+      casa,
+      comandi,
+      onRegola = apri,
+      onStanza = vaiAllaStanza,
+      onStanze = { pagina = Pagina.STANZE },
+      onConsumi = { pagina = Pagina.CONSUMI },
+      oggi = oggi,
+      raccolta = raccolta,
+      altri = { AltriWidget(casa, comandi, immagine, nuvio) { nuvioAperto = true } },
+      installa = installa.takeIf { pagina == Pagina.CASA },
+    )
+  }
+  val alternativa = pagina == Pagina.CASA && opzioni.home != Home.CLASSICA
+  if (alternativa) {
+    home(opzioni.home)
+    val avviso = comandi.avviso ?: "Mi collego".takeIf { rete == Rete.IN_CORSO } ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA }
+    if (avviso != null) AvvisoHome(avviso, opzioni.home)
+  }
+
   Row(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(32.dp)) {
     Menu(
       Pagina.entries.filter { it != Pagina.CONSUMI || casa.consumi.isNotEmpty() },
@@ -130,9 +154,9 @@ fun SchermataCasa(
         modifica = false
       },
       bloccata,
-      onBlocca,
+      onBlocca.takeIf { opzioni.pin },
     )
-    Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(20.dp)) {
+    if (!alternativa) Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(20.dp)) {
       val stanzaOra = stanza?.takeIf { it in casa.stanze } ?: casa.stanze.firstOrNull()
       Testata(
         if (pagina == Pagina.STANZE && stanzaOra != null) stanzaOra else pagina.nome,
@@ -157,7 +181,7 @@ fun SchermataCasa(
             Pulsante("Fatto", { modifica = false })
           }
           pagina == Pagina.WIDGET -> Pulsante("Modifica", { modifica = true })
-          pagina != Pagina.OPZIONI && aggiornamento is Aggiornamento.Disponibile -> Pulsante("Aggiorna l'app", azioniTablet.installa)
+          pagina != Pagina.OPZIONI && installa != null -> Pulsante("Aggiorna l'app", installa)
         }
       }
       when (pagina) {
@@ -200,7 +224,7 @@ fun SchermataCasa(
           }
         Pagina.CONSUMI -> PaginaConsumi(casa.consumi, raccolta)
         Pagina.AUTOMAZIONI -> PaginaAutomazioni(casa.automazioni, casa.sole, comandi)
-        Pagina.OPZIONI -> PaginaOpzioni(opzioni, aggiornamento, azioniTablet)
+        Pagina.OPZIONI -> PaginaOpzioni(opzioni, aggiornamento, azioniTablet, home)
       }
     }
   }
@@ -248,7 +272,7 @@ fun SchermataCasa(
 private fun Assente(posto: Posto, modifier: Modifier) = Scheda(modifier) { Titolo(posto.tipo.nome, "Non c'è più") }
 
 @Composable
-private fun Menu(pagine: List<Pagina>, scelta: Pagina, onPagina: (Pagina) -> Unit, bloccata: Boolean, onBlocca: () -> Unit) {
+private fun Menu(pagine: List<Pagina>, scelta: Pagina, onPagina: (Pagina) -> Unit, bloccata: Boolean, onBlocca: (() -> Unit)?) {
   Column(
     Modifier.width(96.dp).fillMaxHeight().vetro(32.dp).padding(8.dp),
     Arrangement.spacedBy(8.dp),
@@ -259,7 +283,7 @@ private fun Menu(pagine: List<Pagina>, scelta: Pagina, onPagina: (Pagina) -> Uni
       if (p == Pagina.OPZIONI) Spacer(Modifier.weight(1f))
       VoceMenu(p.icona, p.nome, p == scelta) { onPagina(p) }
     }
-    VoceMenu(R.drawable.ic_blocca, if (bloccata) "Sblocca" else "Blocca", false, Colori.vetroForte, onBlocca)
+    if (onBlocca != null) VoceMenu(R.drawable.ic_blocca, if (bloccata) "Sblocca" else "Blocca", false, Colori.vetroForte, onBlocca)
   }
 }
 

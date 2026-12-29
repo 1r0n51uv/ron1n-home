@@ -44,6 +44,8 @@ class ArchivioPin(private val preferenze: SharedPreferences) {
 
   fun salva(pin: String) = preferenze.edit { putString(CHIAVE, Pin.cifra(pin)) }
 
+  fun togli() = preferenze.edit { remove(CHIAVE) }
+
   fun verifica(pin: String) = preferenze.getString(CHIAVE, null)?.let { Pin.corrisponde(pin, it) } ?: false
 
   private companion object {

@@ -142,6 +142,8 @@ class HomeAssistant(private val accesso: Accesso, private var ricordo: Casa = Ca
   val rete: StateFlow<Rete> = _rete.asStateFlow()
   val casa: StateFlow<Casa> = _casa.asStateFlow()
 
+  private val visti = mutableMapOf<String, Dispositivo>()
+
   @Volatile private var sessione: Sessione? = null
 
   /** Resta collegato finché la coroutine non viene annullata. */
@@ -300,7 +302,7 @@ class HomeAssistant(private val accesso: Accesso, private var ricordo: Casa = Ca
                 previsioni = Previsioni()
                 meteo += seguiMeteo(fonte)
               }
-              val nuova = casa(stati.value, registro.value).ricordando(ricordo)
+              val nuova = casa(stati.value, registro.value).trattieni(visti, Instant.now()).ricordando(ricordo)
               val daRicordare = Casa(console = nuova.console ?: ricordo.console, pc = nuova.pc)
               if (daRicordare != ricordo) {
                 ricordo = daRicordare

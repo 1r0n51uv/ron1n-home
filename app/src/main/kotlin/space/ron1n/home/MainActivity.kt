@@ -34,14 +34,17 @@ import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import space.ron1n.home.casa.Accesso
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.ErroreCasa
 import space.ron1n.home.casa.HomeAssistant
 import space.ron1n.home.casa.Immagini
 import space.ron1n.home.casa.Rete
+import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.entra
 import space.ron1n.home.casa.leggiRicordo
 import space.ron1n.home.casa.scriviRicordo
@@ -60,14 +63,25 @@ import space.ron1n.home.ui.Sfocata
 import space.ron1n.home.ui.adesso
 import space.ron1n.home.ui.toccabile
 
+/** Una casa inventata, con i comandi che la cambiano: serve solo alle prove. */
+class Finta(val casa: StateFlow<Casa>, val storico: suspend (List<Consumo>) -> Map<String, Storico>, val chiama: Chiama)
+
+/** Perché si chiede il PIN. */
+private enum class Scopo(val aiuto: String) {
+  SBLOCCA("$CIFRE_PIN cifre per comandare la casa"),
+  DISATTIVA("Poi il pannello non lo chiede più"),
+  ATTIVA("Lo chiede dopo 2 minuti senza tocchi"),
+}
+
 private enum class Schermata {
-  /** La casa si guarda ma non si comanda. */
+  /** Nessuno la sta usando. Con il PIN la casa si guarda ma non si comanda. */
   BLOCCATA,
   PIN,
   CASA,
 }
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
+  protected open val finta: Finta? = null
   private var ultimoTocco by mutableLongStateOf(SystemClock.elapsedRealtime())
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,7 +92,7 @@ class MainActivity : ComponentActivity() {
     val opzioni = Impostazioni(preferenze)
     // Prima di disegnare, così non si vede passare l'altro tema.
     Colori.tema = tavolozza(opzioni.tema, opzioni.aspetto, eGiorno(null, LocalTime.now()))
-    setContent { Pannello(preferenze, opzioni, ultimoTocco) }
+    setContent { Pannello(preferenze, opzioni, ultimoTocco, finta) }
     if (opzioni.dedicato) dedica(true)
   }
 
@@ -122,9 +136,10 @@ private const val ORE_TRA_I_CONTROLLI = 24
 private const val LUCE_NOTTE = 0.04f
 
 @Composable
-private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultimoTocco: Long) {
+private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultimoTocco: Long, finta: Finta?) {
   val pin = remember { ArchivioPin(preferenze) }
   var schermata by remember { mutableStateOf(Schermata.BLOCCATA) }
+  var scopo by remember { mutableStateOf(Scopo.SBLOCCA) }
   val blocca = { schermata = Schermata.BLOCCATA }
 
   var accesso by remember { mutableStateOf(preferenze.accesso) }
@@ -138,8 +153,8 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
   }
   val contesto = LocalContext.current
   val immagini = remember { Immagini(File(contesto.noBackupFilesDir, "immagini")) }
-  val casa = ha?.casa?.collectAsState()?.value ?: Casa()
-  val rete = ha?.rete?.collectAsState()?.value
+  val casa = (finta?.casa ?: ha?.casa)?.collectAsState()?.value ?: Casa()
+  val rete = if (finta != null) Rete.COLLEGATO else ha?.rete?.collectAsState()?.value
   LaunchedEffect(ha) { ha?.collega() }
   LaunchedEffect(rete) { if (rete == Rete.REVOCATA) cambiaAccesso(null) }
 
@@ -196,6 +211,10 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
       controlla = { accesso?.let { ambito.launch { Aggiornamenti.controlla(it.indirizzo) } } },
       installa = { accesso?.let { a -> attivita?.let { ambito.launch { Aggiornamenti.installa(it, a.indirizzo) } } } },
       cambiaAccesso = { cambiaAccesso(null) },
+      chiediPin = { attivo ->
+        scopo = if (attivo) Scopo.ATTIVA else Scopo.DISATTIVA
+        schermata = Schermata.PIN
+      },
     )
   LaunchedEffect(nuvio) {
     while (nuvio != null) {
@@ -209,18 +228,20 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
     delay(mancaAlBlocco(ultimoTocco, SystemClock.elapsedRealtime()))
     blocca()
   }
+  // Senza PIN basta un tocco qualsiasi; di notte, con lo schermo abbassato, quel tocco accende e basta.
+  LaunchedEffect(ultimoTocco) { if (!opzioni.pin && schermata == Schermata.BLOCCATA) schermata = Schermata.CASA }
   BackHandler { blocca() }
 
   // Anche se un comando partisse per altre vie, per esempio da una tastiera, senza PIN non arriva.
   val chiama: Chiama =
-    remember(ha) {
+    remember(ha, finta) {
       { dominio, servizio, id, dati ->
-        if (schermata != Schermata.CASA) throw ErroreCasa("prima sblocca il pannello")
-        ha?.chiama(dominio, servizio, id, dati)
+        if (opzioni.pin && schermata != Schermata.CASA) throw ErroreCasa("prima sblocca il pannello")
+        if (finta != null) finta.chiama(dominio, servizio, id, dati) else ha?.chiama(dominio, servizio, id, dati)
       }
     }
   val home: @Composable () -> Unit = {
-    if (ha == null || rete == null) {
+    if ((ha == null && finta == null) || rete == null) {
       AccessoCasa(
         preferenze.getString("indirizzo", null).orEmpty(),
         onEntra = { indirizzo, nome, password -> cambiaAccesso(entra(indirizzo, nome, password)) },
@@ -231,14 +252,14 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
         casa,
         rete,
         chiama = chiama,
-        immagine = { percorso -> immagini.leggi(percorso, ha::immagine) },
-        storico = ha::storico,
+        immagine = { percorso -> ha?.let { immagini.leggi(percorso, it::immagine) } },
+        storico = { prese -> finta?.storico?.invoke(prese) ?: ha?.storico(prese).orEmpty() },
         nuvio = statoNuvio,
         azioniNuvio = azioniNuvio,
         opzioni = opzioni,
         aggiornamento = aggiornamento,
         azioniTablet = azioniTablet,
-        bloccata = schermata != Schermata.CASA,
+        bloccata = schermata == Schermata.BLOCCATA || (schermata == Schermata.PIN && scopo == Scopo.SBLOCCA),
         onBlocca = blocca,
       )
     }
@@ -247,15 +268,28 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
   // Lo sfondo sta dentro, così si disegna una volta sola e si sfoca con il resto.
   Box(Modifier.fillMaxSize()) {
     // La casa si vede sempre; da bloccata il primo tocco non comanda, chiede il PIN.
-    Sfocata(attiva = schermata == Schermata.PIN, legge = schermata == Schermata.CASA) { Fondo { home() } }
+    Sfocata(attiva = schermata == Schermata.PIN, legge = schermata == Schermata.CASA || (schermata == Schermata.BLOCCATA && !opzioni.pin)) { Fondo { home() } }
     when (schermata) {
       Schermata.BLOCCATA ->
-        Box(
-          Modifier.fillMaxSize().toccabile(0.dp, "Sblocca") {
-            schermata = if (BuildConfig.CHIEDI_PIN) Schermata.PIN else Schermata.CASA
-          }.semantics { contentDescription = "Casa bloccata" },
+        if (opzioni.pin || bassa) {
+          Box(
+            Modifier.fillMaxSize().toccabile(0.dp, if (opzioni.pin) "Sblocca" else "Accendi") {
+              scopo = Scopo.SBLOCCA
+              schermata = if (opzioni.pin) Schermata.PIN else Schermata.CASA
+            }.semantics { contentDescription = if (opzioni.pin) "Casa bloccata" else "Schermo abbassato" },
+          )
+        }
+      Schermata.PIN ->
+        SchermataPin(
+          pin,
+          scopo,
+          onSbloccato = {
+            if (scopo == Scopo.DISATTIVA) pin.togli()
+            if (scopo != Scopo.SBLOCCA) opzioni.pin = scopo == Scopo.ATTIVA
+            schermata = Schermata.CASA
+          },
+          onIndietro = { if (scopo == Scopo.SBLOCCA) blocca() else schermata = Schermata.CASA },
         )
-      Schermata.PIN -> SchermataPin(pin, onSbloccato = { schermata = Schermata.CASA }, onIndietro = blocca)
       Schermata.CASA -> {}
     }
   }
@@ -263,13 +297,13 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
 
 /** La prima volta il PIN si sceglie, scrivendolo due volte; poi si inserisce. */
 @Composable
-private fun SchermataPin(pin: ArchivioPin, onSbloccato: () -> Unit, onIndietro: () -> Unit) {
+private fun SchermataPin(pin: ArchivioPin, scopo: Scopo, onSbloccato: () -> Unit, onIndietro: () -> Unit) {
   val nuovo = remember { !pin.presente }
   var scelto by remember { mutableStateOf<String?>(null) }
 
   InserisciPin(
     titolo = if (!nuovo) "Inserisci il PIN" else if (scelto == null) "Scegli il PIN" else "Ripeti il PIN",
-    aiuto = "$CIFRE_PIN cifre per comandare la casa",
+    aiuto = scopo.aiuto,
     onIndietro = onIndietro,
     onPin = { cifre ->
       val primo = scelto
