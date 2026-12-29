@@ -1,6 +1,5 @@
 package space.ron1n.home.ui
 
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -103,7 +102,10 @@ internal object Monte : Paesaggio(finestreCasa(960f, 664f)) {
     evento(t, 17f, 3.4f, 12f)?.let { q -> sagoma("treno", LARGA + 20 - q * (LARGA + 620), BINARI - 31) }
   }
 
-  override fun Palco.vivoDavanti() = fumo(Offset(1060f, 556f))
+  override fun Palco.vivoDavanti() {
+    fumo(Offset(1060f, 556f))
+    passa(58f, 20f, 0.8f, Persona(lerp(c.terre[1], c.neve, 0.25f), m.viva, Capo.PAGLIA, Porta.BASTONE, lungo = false)) { suTerra(it) + 16 }
+  }
 }
 
 /** Un torii nell'acqua, una vela che passa e ogni tanto una balena. */
@@ -113,17 +115,7 @@ internal object Mare : Paesaggio(finestreCasa(960f, 664f)) {
   override val sagome =
     mapOf(
       "vela" to SAGOMA_VELA,
-      "balena" to
-        Sagoma(250, 130) { m ->
-          val corpo = morbida(12f, 62f, 40f, 26f, 110f, 14f, 168f, 34f, 206f, 66f, 236f, 74f, 226f, 92f, 190f, 92f, 150f, 104f, 80f, 112f, 26f, 100f)
-          drawPath(corpo, m.c.terre[3])
-          val pancia = Path().apply { addOval(Rect(4f, 72f, 150f, 140f)) }
-          drawPath(Path.combine(PathOperation.Intersect, corpo, pancia), lerp(m.c.neve, m.c.terre[1], 0.35f))
-          for (y in listOf(84f, 92f, 100f)) linea(m.c.terre[2], 1.6f, 30f, y, 90f, y + 5)
-          drawPath(morbida(214f, 74f, 236f, 48f, 248f, 40f, 244f, 66f, 236f, 78f, 246f, 100f, 226f, 90f), m.c.terre[3])
-          drawPath(morbida(92f, 88f, 112f, 88f, 126f, 126f, 104f, 116f), m.c.terre[3])
-          drawCircle(m.c.neve, 3f, Offset(46f, 68f))
-        },
+      "balena" to SAGOMA_BALENA,
     )
 
   override fun DrawScope.fondo(m: Momento) {
@@ -163,11 +155,11 @@ internal object Mare : Paesaggio(finestreCasa(960f, 664f)) {
   private fun Palco.balena(p: Float) {
     val acqua = 640f
     val su = sin(p * PI.toFloat())
-    sopraA(acqua) { sagoma("balena", 210 - p * 90, acqua - 20 - su * 150, giro = 38 - p * 76, perno = Offset(125f, 65f)) }
+    sopraA(acqua) { sagoma("balena", 170 - p * 90, acqua - 35 - su * 175, giro = 40 - p * 78, perno = Offset(165f, 80f)) }
     for ((inizio, x) in listOf(0f to 330f, 0.72f to 200f)) {
       val q = (p - inizio) / 0.28f
       if (q in 0f..1f) {
-        val gocce = List(26) { i -> Offset(x + (sorte(i, 81) - 0.5f) * 210 * q.coerceAtLeast(0.25f), acqua - sin(q * PI.toFloat()) * (30 + sorte(i, 82) * 95)) }
+        val gocce = List(40) { i -> Offset(x + (sorte(i, 81) - 0.5f) * 270 * q.coerceAtLeast(0.25f), acqua - sin(q * PI.toFloat()) * (30 + sorte(i, 82) * 95)) }
         drawPoints(gocce, PointMode.Points, c.neve, 6f, StrokeCap.Round, alpha = 1 - q * 0.6f)
       }
     }
@@ -175,6 +167,7 @@ internal object Mare : Paesaggio(finestreCasa(960f, 664f)) {
   }
 
   override fun Palco.vivoDavanti() {
+    if (m.astro.sole) for (i in 0..2) (t * 0.28f + i * 2.2f).let { g -> gabbiano(620 + cos(g) * (190 + i * 40), 400 + i * 34 + sin(g * 1.3f) * 50, sin(g) < 0, 1.7f - i * 0.25f, i * 0.37f) }
     // Il riflesso del torii trema.
     for (i in 0..8) {
       val y = 684 + i * 9f
@@ -197,36 +190,8 @@ internal object Bambu : Paesaggio(finestreCasa(980f, 664f, 0.9f)) {
     List(3) { i -> "canna$i" to Sagoma(200, 800) { m -> canna(m.c.terre[3], 100f, 800f, 15f + i * 3, Caso(11L + i), foglie = 13) } }.toMap() +
       mapOf(
         "foglia" to Sagoma(28, 12) { m -> drawPath(foglia(28f, 12f), lerp(m.c.terre[1], m.c.neve, 0.35f)) },
-        "panda" to
-          Sagoma(150, 150) { m ->
-            val bianco = lerp(m.c.neve, Colori.stella, 0.3f)
-            val nero = m.c.terre[3]
-            drawPath(morbida(36f, 70f, 75f, 52f, 114f, 70f, 134f, 118f, 118f, 150f, 32f, 150f, 16f, 118f), bianco)
-            drawPath(morbida(30f, 66f, 75f, 54f, 120f, 66f, 122f, 92f, 75f, 84f, 28f, 92f), nero)
-            drawCircle(nero, 21f, Offset(34f, 134f))
-            drawCircle(nero, 21f, Offset(116f, 134f))
-            drawCircle(bianco, 9f, Offset(34f, 137f), alpha = 0.35f)
-            drawCircle(bianco, 9f, Offset(116f, 137f), alpha = 0.35f)
-          },
-        "testa" to
-          Sagoma(100, 84) { m ->
-            val bianco = lerp(m.c.neve, Colori.stella, 0.3f)
-            val nero = m.c.terre[3]
-            drawCircle(nero, 14f, Offset(18f, 18f))
-            drawCircle(nero, 14f, Offset(82f, 18f))
-            drawOval(bianco, Offset(8f, 8f), Size(84f, 72f))
-            drawPath(morbida(26f, 34f, 42f, 34f, 42f, 50f, 28f, 56f, 20f, 48f), nero)
-            drawPath(morbida(74f, 34f, 58f, 34f, 58f, 50f, 72f, 56f, 80f, 48f), nero)
-            drawCircle(bianco, 3f, Offset(34f, 43f))
-            drawCircle(bianco, 3f, Offset(66f, 43f))
-            drawOval(nero, Offset(44f, 52f), Size(12f, 8f))
-          },
-        "ramo" to
-          Sagoma(110, 40) { m ->
-            linea(m.c.terre[2], 6f, 4f, 30f, 104f, 12f)
-            for ((x, y) in listOf(80f to 14f, 96f to 12f)) a(x, y, giro = -40f) { drawPath(foglia(26f, 10f), m.c.terre[2]) }
-          },
-      )
+      ) +
+      SAGOME_PANDA
 
   private fun foglia(larga: Float, alta: Float) =
     Path().apply {
@@ -279,22 +244,13 @@ internal object Bambu : Paesaggio(finestreCasa(980f, 664f, 0.9f)) {
   override fun Palco.vivo() = cieloVivo()
 
   override fun Palco.vivoDavanti() {
-    panda()
+    panda(360f, 732f, 1f)
     CANNE.forEachIndexed { i, (x, quale) -> sagoma("canna$quale", x - 100, -20f, giro = sin(t * (0.5f + sorte(i, 91) * 0.3f) + i * 1.3f) * 1.3f, perno = Offset(100f, 760f)) }
     for (i in 0 until 14) {
       val p = (t / (9 + sorte(i, 92) * 6) + sorte(i, 93)).mod(1f)
       sagoma("foglia", 560 + sorte(i, 94) * 760 - p * 160 + sin(p * 14 + i) * 26, 140 + p * 600, giro = sin(p * 16 + i) * 60, perno = Offset(14f, 6f), alpha = sfuma(p, 0.1f))
     }
     if (c.stelle > 0.3f) lucciole(26, 480f..1280f, 460f..740f)
-  }
-
-  private fun Palco.panda() {
-    val morde = evento(t, 5f, 3f)?.let { sfuma(it, 0.2f) } ?: 0f
-    sagoma("panda", 285f, 580f)
-    sagoma("testa", 310f, 548 + morde * 4, giro = sin(t * 0.8f) * 3 + sin(t * 11) * 1.5f * morde, perno = Offset(50f, 74f))
-    // Il ramo sale alla bocca e scende.
-    sagoma("ramo", 380f, 632 - morde * 34, giro = -8 - morde * 22, perno = Offset(4f, 30f))
-    drawLine(c.terre[3], Offset(402f, 668f), Offset(386f, 660 - morde * 32), 20f, StrokeCap.Round)
   }
 }
 
@@ -312,30 +268,8 @@ internal fun Palco.lucciole(quante: Int, x: ClosedFloatingPointRange<Float>, y: 
 internal object Cascata : Paesaggio(finestreCasa(1090f, 652f, 0.62f)) {
   override val sagome =
     mapOf(
-      "macaco" to
-        Sagoma(110, 110) { m ->
-          val pelo = lerp(m.c.terre[1], m.c.neve, 0.45f)
-          val viso = lerp(m.viva, m.c.neve, 0.45f)
-          drawPath(morbida(20f, 110f, 18f, 76f, 38f, 62f, 72f, 62f, 92f, 76f, 90f, 110f), pelo)
-          drawCircle(pelo, 9f, Offset(24f, 42f))
-          drawCircle(pelo, 9f, Offset(86f, 42f))
-          drawOval(pelo, Offset(24f, 12f), Size(62f, 62f))
-          drawPath(morbida(38f, 34f, 55f, 38f, 72f, 34f, 74f, 52f, 66f, 68f, 44f, 68f, 36f, 52f), viso)
-          for (x in listOf(47f, 63f)) linea(m.c.terre[3], 2.4f, x - 4, 48f, x, 50f, x + 4, 48f)
-          linea(m.c.terre[3], 2f, 50f, 60f, 60f, 60f)
-          // L'asciugamano piegato in testa.
-          drawRoundRect(Colori.stella, Offset(36f, 4f), Size(38f, 11f), CornerRadius(4f))
-          drawRect(m.viva, Offset(64f, 4f), Size(4f, 11f))
-        },
-      "gru" to
-        Sagoma(120, 50) { m ->
-          drawPath(morbida(30f, 26f, 56f, 18f, 78f, 24f, 70f, 34f, 44f, 34f), m.c.neve)
-          linea(m.c.neve, 5f, 74f, 26f, 92f, 20f, 108f, 22f)
-          linea(m.c.terre[3], 2.5f, 34f, 30f, 6f, 36f)
-          drawCircle(m.c.neve, 5f, Offset(107f, 21f))
-          drawCircle(m.viva, 3.2f, Offset(106f, 17.5f))
-          linea(m.c.terre[3], 2.4f, 111f, 22f, 119f, 25f)
-        },
+      "macaco" to SAGOMA_MACACO,
+      "gru" to SAGOMA_GRU,
     )
 
   override fun DrawScope.fondo(m: Momento) {
@@ -386,34 +320,16 @@ internal object Cascata : Paesaggio(finestreCasa(1090f, 652f, 0.62f)) {
     }
     // Dopo l'acqua, così le nuvole basse coprono anche il salto.
     cieloVivo(uccelli = false)
-    evento(t, 27f, 13f, 20f)?.let { p -> gru(Offset(-130 + p * 1540, 400 - sin(p * 3) * 90 + sin(t * 2.2f) * 5)) }
-  }
-
-  private fun Palco.gru(dove: Offset) {
-    val colpo = sin(t * 4.4f)
-    val spalla = dove + Offset(56f, 24f)
-    for (lato in listOf(-1f, 1f)) {
-      val punta = spalla + Offset(-18 + lato * 34, -colpo * 52 - 8)
-      val aperta =
-        Path().apply {
-          moveTo(spalla.x - 14, spalla.y)
-          quadraticTo(spalla.x - 10 + lato * 16, spalla.y - colpo * 20 - 14, punta.x, punta.y)
-          quadraticTo(spalla.x + 16 + lato * 12, spalla.y - colpo * 14, spalla.x + 14, spalla.y + 2)
-          close()
-        }
-      drawPath(aperta, if (lato < 0) lerp(c.neve, c.terre[1], 0.4f) else c.neve)
-      drawLine(c.terre[3], punta, punta + (spalla - punta) * 0.3f, 5f, StrokeCap.Round)
-    }
-    sagoma("gru", dove.x, dove.y)
+    evento(t, 27f, 13f, 20f)?.let { p -> for (i in 0..1) gru(-130 + p * 1640 - i * 110, 420 - sin(p * 3) * 80 + i * 44, true, 0.95f - i * 0.12f, i * 0.3f) }
   }
 
   override fun Palco.vivoDavanti() {
-    for ((x, y, s) in listOf(Triple(400f, 650f, 1f), Triple(560f, 672f, 1.15f))) {
+    for ((x, y, s) in listOf(Triple(380f, 636f, 1f), Triple(550f, 654f, 1.15f), Triple(488f, 676f, 0.62f))) {
       val su = sin(t * 0.9f + x) * 3
-      sopraA(y + 86 * s) { sagoma("macaco", x, y + su, scala = s, specchia = x > 500, perno = Offset(55f, 55f), giro = sin(t * 0.5f + x) * 2) }
+      sopraA(y + 86 * s) { sagoma("macaco", x, y + su, scala = s, specchia = x > 500, perno = Offset(60f, 60f), giro = sin(t * 0.5f + x) * 2) }
       for (i in 0..1) {
         val p = (t / 4 + i * 0.5f + x).mod(1f)
-        drawOval(c.neve, Offset(x + 55 - 48 * s - p * 40, y + 78 * s - p * 6), Size(96 * s + p * 80, 16 + p * 12), alpha = 0.5f * (1 - p), style = Stroke(2f))
+        drawOval(c.neve, Offset(x + 60 - 48 * s - p * 40, y + 78 * s - p * 6), Size(96 * s + p * 80, 16 + p * 12), alpha = 0.5f * (1 - p), style = Stroke(2f))
       }
     }
     increspature(700f..790f, 300f..780f, 24)
@@ -458,21 +374,24 @@ internal object Susuki : Paesaggio() {
         g < RIPARTE -> -170 + 340 * scatto
         else -> 170 + ((g - RIPARTE) / (GIRO - RIPARTE)) * 340
       }
-    val passo = if (g < CAMMINO || g > RIPARTE) dove / 9f else 0.6f
+    val passo = if (g < CAMMINO || g > RIPARTE) passoRonin(dove, 1.7f) else 0.6f
     val meta = 860f
     val terreno = 706f
     // Con la lama fuori da poco prima dello scatto a poco dopo.
     val lama = g in CAMMINO + 1.5f..RIPARTE - 1.4f
     for (verso in listOf(1, -1)) {
       val x = meta + verso * dove
-      ronin(x, terreno, passo, verso > 0, 1.7f, alpha)
-      if (lama) {
-        val dopo = scatto >= 1f
-        // Alta davanti a sé prima del colpo, bassa dopo.
-        val mano = Offset(x + verso * 40, terreno - (if (dopo) 70 else 92))
-        drawLine(c.terre[3], Offset(x + verso * 14, terreno - 100), mano, 11f, StrokeCap.Round)
-        drawLine(Colori.stella, mano, mano + if (dopo) Offset(verso * 84f, 36f) else Offset(verso * 34f, -96f), 4f, StrokeCap.Round)
+      val dopo = scatto >= 1f
+      // Alta davanti a sé prima del colpo, bassa dopo.
+      val mano = if (!lama) null else if (dopo) Offset(27f, -50f) else Offset(22f, -72f)
+      if (mano != null) {
+        val pugno = Offset(x + verso * mano.x * 1.7f, terreno + mano.y * 1.7f)
+        val punta = pugno + if (dopo) Offset(verso * 104f, 34f) else Offset(verso * 30f, -112f)
+        drawLine(m.viva, pugno - (punta - pugno) * 0.2f, pugno, 6f, StrokeCap.Round)
+        drawPath(fusto(listOf(pugno, (pugno + punta) / 2f + Offset(verso * 3f, 0f), punta), 2.6f, 2.4f, 0.5f), Colori.stella)
+        drawCircle(Colori.finestra, 5f, pugno)
       }
+      ronin(x, terreno, passo, verso > 0, 1.7f, alpha, mano)
     }
     if (g in SCATTO..SCATTO + 0.6f) {
       val p = (g - SCATTO) / 0.6f
@@ -628,7 +547,26 @@ internal object Koi : Paesaggio() {
       drawCircle(macchia, profilo[4] * 0.66f, lato(4, -profilo[4] * 0.12f))
     }
     drawCircle(macchia, profilo[6] * 0.62f, spina[6])
-    for (s in listOf(1f, -1f)) drawCircle(c.terre[3], 2.6f, lato(0, s * profilo[0] * 0.75f))
+    // Le squame, la pinna sul dorso, i barbigli e gli occhi.
+    val squame = ArrayList<Offset>()
+    for (k in 1 until vertebre - 2) for (h in 0..1) for (r in -1..1) {
+      val q = (spina[k] + (spina[k + 1] - spina[k]) * (h * 0.5f)) + Offset(-sin(angoli[k]), cos(angoli[k])) * (profilo[k] * (r + h * 0.5f - 0.25f) * 0.62f)
+      val via = Offset(cos(angoli[k]), sin(angoli[k])) * (largo * 0.2f)
+      val di = Offset(-via.y, via.x)
+      squame += q + di
+      squame += q - via
+      squame += q - via
+      squame += q - di
+    }
+    drawPoints(squame, PointMode.Lines, c.terre[3], 1.1f, alpha = 0.22f)
+    drawPath(fusto(listOf(spina[2], spina[3], spina[4], spina[5]), 1f, largo * 0.2f, largo * 0.16f, 0.6f), lerp(base, c.terre[3], 0.3f), alpha = 0.8f)
+    for (s in listOf(1f, -1f)) {
+      val dove = lato(0, s * profilo[0] * 0.75f)
+      drawCircle(c.terre[3], 2.8f, dove)
+      drawCircle(Colori.stella, 0.9f, dove + Offset(-0.8f, -0.8f))
+      val baffo = muso + Offset(cos(rotta + s * 0.7f), sin(rotta + s * 0.7f)) * (largo * 0.62f)
+      pennello(curva(listOf(muso, (muso + baffo) / 2f, baffo), chiusa = false), base, 1.4f)
+    }
   }
 
   override fun Palco.vivoDavanti() {

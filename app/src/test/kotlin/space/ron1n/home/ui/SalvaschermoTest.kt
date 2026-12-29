@@ -61,8 +61,8 @@ class SalvaschermoTest {
     val giorno = (0..59).map { paesaggio(alle(12, it), Astro(true, 0.5f)) }
     val notte = (0..59).map { paesaggio(alle(22, it), Astro(false, 0.4f)) }
     for (fila in listOf(giorno, notte)) assertTrue(fila.zipWithNext().all { (a, b) -> a !== b })
-    // Le lanterne solo di notte.
-    assertEquals(PAESAGGI.toSet() - Lanterne, giorno.toSet())
+    // Le lanterne e il bivacco solo di notte.
+    assertEquals(PAESAGGI.toSet() - Lanterne - Bivacco, giorno.toSet())
     assertEquals(PAESAGGI.toSet(), notte.toSet())
   }
 

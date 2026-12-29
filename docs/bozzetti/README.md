@@ -124,11 +124,13 @@ una luce il cursore e i colori. Fa fede il codice: `ui/PaginaBento.kt` e
 
 ## Salvaschermo
 
-Dopo 2 minuti senza tocchi: tredici paesaggi animati, uno al minuto. Colori,
+Dopo 2 minuti senza tocchi: venti paesaggi animati, uno al minuto. Colori,
 sole e luna seguono alba e tramonto veri, pioggia e neve il meteo, e le finestre
 accese sono le stanze. In ognuno succede qualcosa: passa un treno, salta una
 balena, due ronin si sfidano nell'erba alta. Fa fede il codice: `ui/Palco.kt` è
-il motore, `ui/PaesaggiNatura.kt` e `ui/PaesaggiAbitati.kt` i disegni.
+il motore, `ui/PaesaggiNatura.kt`, `ui/PaesaggiAbitati.kt` e
+`ui/PaesaggiVita.kt` i luoghi, `ui/Figure.kt` e `ui/Creature.kt` persone e
+animali.
 
 ![Il salvaschermo di giorno, tema ron1n](salvaschermo/giorno-ron1n.webp)
 

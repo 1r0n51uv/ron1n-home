@@ -75,8 +75,8 @@ private val PIOGGIA = setOf("rainy", "pouring", "lightning-rainy")
 private val NEVE = setOf("snowy", "snowy-rainy", "hail")
 private val COPERTO = PIOGGIA + NEVE + setOf("lightning", "cloudy", "windy-variant")
 
-/** Un pezzo che si muove tutto insieme: si disegna una volta e poi si sposta, che al tablet costa poco. */
-internal class Sagoma(val larga: Int, val alta: Int, val disegna: DrawScope.(Momento) -> Unit)
+/** Un pezzo che si muove tutto insieme: si disegna una volta e poi si sposta, che al tablet costa poco. Se si mostra ingrandito, [fitta] lo tiene nitido. */
+internal class Sagoma(val larga: Int, val alta: Int, val fitta: Float = 1f, val disegna: DrawScope.(Momento) -> Unit)
 
 /** Un paesaggio: [fondo] e [davanti] stanno fermi, in mezzo e sopra succedono le cose. */
 internal abstract class Paesaggio(val finestre: List<Rect> = emptyList(), val giorno: Boolean = true, val notte: Boolean = true) {
@@ -128,9 +128,9 @@ internal class Allestito(val paesaggio: Paesaggio, val momento: Momento, val fon
 internal fun Paesaggio.allestisci(m: Momento, misura: IntSize): Allestito {
   val sx = misura.width / LARGA
   val sy = misura.height / ALTA
-  fun tela(larga: Int, alta: Int, opaca: Boolean, disegna: DrawScope.() -> Unit) =
+  fun tela(larga: Int, alta: Int, opaca: Boolean, fitta: Float = 1f, disegna: DrawScope.() -> Unit) =
     ImageBitmap(larga, alta, hasAlpha = !opaca).also {
-      CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(it), Size(larga.toFloat(), alta.toFloat())) { scale(sx, sy, Offset.Zero) { disegna() } }
+      CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(it), Size(larga.toFloat(), alta.toFloat())) { scale(sx * fitta, sy * fitta, Offset.Zero) { disegna() } }
     }
   fun DrawScope.luci() = finestre.zip(m.accese).forEach { (f, accesa) -> finestra(f, accesa, m.c) }
   return Allestito(
@@ -144,7 +144,7 @@ internal fun Paesaggio.allestisci(m: Momento, misura: IntSize): Allestito {
       davanti(m)
       if (!finestreDietro) luci()
     },
-    (sagome + (SBUFFO to SAGOMA_SBUFFO)).mapValues { (_, s) -> tela((s.larga * sx).roundToInt(), (s.alta * sy).roundToInt(), opaca = false) { s.disegna(this, m) } },
+    (sagome + (SBUFFO to SAGOMA_SBUFFO)).mapValues { (_, s) -> tela((s.larga * sx * s.fitta).roundToInt(), (s.alta * sy * s.fitta).roundToInt(), opaca = false, s.fitta) { s.disegna(this, m) } },
   )
 }
 

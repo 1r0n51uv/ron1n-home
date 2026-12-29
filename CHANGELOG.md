@@ -2,8 +2,10 @@
 
 ## 2026-12-29
 
-- Nel salvaschermo carpe, dirigibile e mongolfiera non passano più sotto le
-  scritte, le nuvole coprono la cascata e il prato d'erba pesa meno
+- Salvaschermo con venti paesaggi, sette nuovi: cervi nel bosco, vicolo sotto la
+  pioggia, fondale, drago tra le nuvole, bivacco, banco del ramen e gufo.
+  Persone, animali, case e alberi ridisegnati con più dettagli; niente passa più
+  sotto le scritte e il prato d'erba pesa meno
   ([#10](https://github.com/1r0n51uv/ron1n-home/pull/10))
 - Cosa va in onda sulla TV, con copertina, tempo e comandi: pausa, 10 secondi
   indietro o avanti e volume. I titoli di "Continua a guardare" ripartono sulla TV
