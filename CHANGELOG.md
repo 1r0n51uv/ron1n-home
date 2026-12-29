@@ -2,6 +2,9 @@
 
 ## 2026-12-29
 
+- Nel salvaschermo carpe, dirigibile e mongolfiera non passano più sotto le
+  scritte, le nuvole coprono la cascata e il prato d'erba pesa meno
+  ([#10](https://github.com/1r0n51uv/ron1n-home/pull/10))
 - Bentō come home, con carte da spostare e ridimensionare che più sono grandi e
   più mostrano, e salvaschermo con tredici paesaggi animati. Tolte la pagina
   Widget e le home Ensō e Marea. Una TV spenta da tanto si accende con uno

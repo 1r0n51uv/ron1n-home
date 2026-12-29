@@ -97,7 +97,9 @@ internal object Monte : Paesaggio(finestreCasa(960f, 664f)) {
   override fun Palco.vivo() {
     cieloVivo()
     val p = (t / 75f + 0.35f).mod(1f)
-    sagoma("mongolfiera", -100 + p * 1500, 330 - sin(p * 4) * 90 + sin(t * 0.5f) * 8, giro = sin(t * 0.6f) * 2.5f, perno = Offset(45f, 0f))
+    // Prende quota solo dopo le scritte.
+    val quota = sin(((p - 0.38f) / 0.62f).coerceIn(0f, 1f) * PI.toFloat()) * 200
+    sagoma("mongolfiera", -100 + p * 1500, 385 - quota + sin(t * 0.5f) * 8, giro = sin(t * 0.6f) * 2.5f, perno = Offset(45f, 0f))
     evento(t, 17f, 3.4f, 12f)?.let { q -> sagoma("treno", LARGA + 20 - q * (LARGA + 620), BINARI - 31) }
   }
 
@@ -367,7 +369,6 @@ internal object Cascata : Paesaggio(finestreCasa(1090f, 652f, 0.62f)) {
   }
 
   override fun Palco.vivo() {
-    cieloVivo(uccelli = false)
     for (k in 0..1) {
       val fili = ArrayList<Offset>()
       for (i in k until 40 step 2) {
@@ -383,6 +384,8 @@ internal object Cascata : Paesaggio(finestreCasa(1090f, 652f, 0.62f)) {
       val p = (t / 3.2f + i / 9f).mod(1f)
       sbuffo(Offset(850 + sorte(i, 115) * 100 + (sorte(i, 116) - 0.5f) * p * 120, 664 - p * 46), 40 + p * 60, 0.5f * sfuma(p, 0.3f))
     }
+    // Dopo l'acqua, così le nuvole basse coprono anche il salto.
+    cieloVivo(uccelli = false)
     evento(t, 27f, 13f, 20f)?.let { p -> gru(Offset(-130 + p * 1540, 400 - sin(p * 3) * 90 + sin(t * 2.2f) * 5)) }
   }
 
@@ -508,7 +511,7 @@ internal object Susuki : Paesaggio() {
       spighe += cima + Offset(vento * 0.55f + 4, -lunga * 0.1f)
       spighe += cima + Offset(vento * 1.25f + 10, -lunga * 0.08f)
     }
-    drawPoints(steli, PointMode.Lines, stelo, 3f, StrokeCap.Round)
+    drawPoints(steli, PointMode.Lines, stelo, 3f)
     drawPoints(spighe, PointMode.Lines, spiga, if (alta > 120) 8f else 5f, StrokeCap.Round)
   }
 }
@@ -568,12 +571,13 @@ internal object Koi : Paesaggio() {
     }
   }
 
-  /** Dove va la carpa [i]: giri larghi, mai uguali. */
-  private fun strada(i: Int, u: Float) =
-    Offset(
-      680 + (500 - i * 20) * sin(u * (0.55f + sorte(i, 201) * 0.25f) + i * 2.4f) + 60 * sin(u * 1.7f + i),
-      410 + 300 * sin(u * (0.42f + sorte(i, 202) * 0.3f) + i * 1.3f) + 40 * cos(u * 1.3f + i * 2),
-    )
+  /** Dove va la carpa [i]: giri larghi, mai uguali. A sinistra restano in basso, lontane dalle scritte. */
+  private fun strada(i: Int, u: Float): Offset {
+    val x = 680 + (500 - i * 20) * sin(u * (0.55f + sorte(i, 201) * 0.25f) + i * 2.4f) + 60 * sin(u * 1.7f + i)
+    val y = 410 + 300 * sin(u * (0.42f + sorte(i, 202) * 0.3f) + i * 1.3f) + 40 * cos(u * 1.3f + i * 2)
+    val cima = 460 - 390 * dolce(((x - 560) / 260).coerceIn(0f, 1f))
+    return Offset(x, cima + (y - 70) / 680 * (750 - cima))
+  }
 
   private fun Palco.carpa(i: Int) {
     val lunga = 150 + sorte(i, 203) * 90

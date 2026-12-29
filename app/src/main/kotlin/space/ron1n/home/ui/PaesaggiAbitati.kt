@@ -139,7 +139,8 @@ internal object Citta : Paesaggio(finestreCasa(960f, 672f)) {
       if (t.mod(1.2f) < 0.15f) drawCircle(c.tinta, 6f, aereo + Offset(5f, 1f))
     } else {
       val p = (t / 90f + 0.3f).mod(1f)
-      sagoma("dirigibile", 1300 - p * 1560, 300f + sin(t * 0.4f) * 10, specchia = true, perno = Offset(95f, 45f))
+      // Scende prima di arrivare sotto le scritte.
+      sagoma("dirigibile", 1300 - p * 1560, 240 + 130 * dolce(((p - 0.2f) / 0.3f).coerceIn(0f, 1f)) + sin(t * 0.4f) * 10, specchia = true, perno = Offset(95f, 45f))
     }
   }
 
