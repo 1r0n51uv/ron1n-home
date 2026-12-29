@@ -44,12 +44,14 @@ data class Dispositivo(
   val conferma: Boolean = false,
   /** Da quando non risponde, se lo stato è l'ultimo che si conosce ([trattieni]). */
   val fermoDa: Instant? = null,
+  /** Lo script di Home Assistant che accende una TV uscita dalla rete ([risveglio]). */
+  val risveglio: String? = null,
 ) {
   /** Un dispositivo che non risponde non è "spento" (HOME-006). */
   val raggiungibile
     get() = stato != "unavailable" && stato != "unknown"
 
-  /** Una TV spenta da tanto si stacca dalla rete: non è un guasto, ma da qui non si accende. */
+  /** Una TV spenta da tanto si stacca dalla rete: non è un guasto, e si accende solo con il [risveglio]. */
   val dorme
     get() = tipo == Tipo.TV && !raggiungibile
 
@@ -236,6 +238,10 @@ private val TIPI = mapOf("light" to Tipo.LUCE, "switch" to Tipo.PRESA, "media_pl
 /** Le scene in primo piano, in quest'ordine; le altre seguono per nome (HOME-005). */
 private val PRIME = listOf("esco", "rientro", "notte")
 
+/** `script.accendi_` e il nome dell'entità; con una TV sola basta `script.accendi_tv`. */
+private fun risveglio(id: String, entita: Map<String, Entita>, tv: Int): String? =
+  listOfNotNull("script.accendi_${id.substringAfter('.')}", "script.accendi_tv".takeIf { tv == 1 }).firstOrNull { it in entita }
+
 fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
   val visibili = entita.filterKeys { it !in registro.nascoste }
   fun nome(id: String, e: Entita) = e.attributi["friendly_name"]?.testo() ?: id.substringAfter('.')
@@ -250,6 +256,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
     val apparecchio = registro.apparecchi[id]?.takeIf { tipo == Tipo.PRESA && prese[it] == 1 } ?: return null
     return consumi.firstOrNull { registro.apparecchi[it.potenza] == apparecchio }?.watt?.roundToInt()
   }
+  val tv = visibili.count { (id, e) -> id.startsWith("media_player.") && e.attributi["device_class"]?.testo() == "tv" }
   val dispositivi =
     visibili.mapNotNull { (id, e) ->
       val tipo = TIPI[id.substringBefore('.')] ?: return@mapNotNull null
@@ -264,7 +271,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
         }
       // Una presa sola prende il nome del dispositivo: "PC", non "PC Presa".
       val presa = registro.apparecchi[id]?.takeIf { tipo == Tipo.PRESA && prese[it] == 1 }
-      Dispositivo(id, registro.nomi[presa] ?: nome(id, e), registro.stanze[id], tipo, e.stato, percento, if (tipo == Tipo.LUCE) regola(e) else null, watt(id, tipo), id in registro.confermate)
+      Dispositivo(id, registro.nomi[presa] ?: nome(id, e), registro.stanze[id], tipo, e.stato, percento, if (tipo == Tipo.LUCE) regola(e) else null, watt(id, tipo), id in registro.confermate, risveglio = if (tipo == Tipo.TV) risveglio(id, entita, tv) else null)
     }
   return Casa(
     scene.sortedWith(compareBy({ s -> PRIME.indexOf(s.nome.lowercase()).let { if (it < 0) PRIME.size else it } }, { it.nome })),
@@ -505,7 +512,7 @@ fun Casa.descrizione(scena: Scena): String = coinvolti(scena).joinToString(", ")
 
 fun Casa.coinvolti(scena: Scena): List<Dispositivo> = dispositivi.filter { it.id in scena.entita }
 
-private val CONDIZIONI =
+internal val CONDIZIONI =
   mapOf(
     "clear-night" to "Sereno",
     "cloudy" to "Nuvoloso",
@@ -545,7 +552,7 @@ fun Dispositivo.attesa(): String =
 
 /** Vero quando il dispositivo, toccato mentre era [prima], è cambiato davvero. */
 fun Dispositivo.haRisposto(prima: Dispositivo): Boolean =
-  !raggiungibile || if (tipo == Tipo.ROBOT) stato != prima.stato else acceso != prima.acceso
+  (!raggiungibile && prima.raggiungibile) || if (tipo == Tipo.ROBOT) stato != prima.stato else acceso != prima.acceso
 
 internal fun JsonObject.oggetto(chiave: String) = get(chiave) as? JsonObject
 

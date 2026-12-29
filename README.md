@@ -4,14 +4,19 @@ App Android per il tablet all'ingresso di casa: da lì si comandano scene,
 luci, prese e robot tramite Home Assistant. Fa parte di
 [ron1n](https://github.com/1r0n51uv/ron1n).
 
-La casa si vede sempre. Dopo 2 minuti senza tocchi il primo tocco chiede il PIN a
-4 cifre, e poi si comanda: scene, luci, prese e robot di Home Assistant, stanza per stanza, in tempo
-reale. Al primo avvio chiede indirizzo, nome e password di un utente di Home
-Assistant non amministratore; conserva solo un token, che si revoca dal profilo
-di quell'utente.
+La home è un Bentō: carte da tenere premute per spostarle e ridimensionarle, che
+più sono grandi e più mostrano. Da lì si comandano scene, luci, prese e robot di
+Home Assistant in tempo reale; le altre pagine sono stanze, consumi, automazioni
+e opzioni.
 
-La schermata principale, la home (classica o una delle quattro alternative), il
-tema (ron1n o Vetro), il PIN e la luminosità di notte si scelgono in Opzioni; i widget si spostano tenendoli premuti.
+Dopo 2 minuti senza tocchi parte il salvaschermo: paesaggi animati che seguono il
+sole e il tempo veri, con l'ora e le stanze accese. Un tocco riapre la home e, se
+è attivo, chiede prima il PIN a 4 cifre. Al primo avvio l'app chiede indirizzo,
+nome e password di un utente di Home Assistant non amministratore; conserva solo
+un token, che si revoca dal profilo di quell'utente.
+
+La home (Bentō o classica), il salvaschermo, il tema (ron1n o Vetro), il PIN e la
+luminosità di notte si scelgono in Opzioni.
 
 - Kotlin e Jetpack Compose, da Android 8 in su.
 - Bozzetti dei temi: [`docs/bozzetti`](docs/bozzetti/README.md).
@@ -43,6 +48,10 @@ collega dal tablet con un codice; nomi e locandine vengono da Cinemeta.
 
 Per far chiedere conferma prima di spegnere un dispositivo, per esempio la presa
 di un computer, dai alla sua entità in Home Assistant l'etichetta `conferma`.
+
+Una TV che da spenta esce dalla rete si accende dal pannello solo se in Home
+Assistant c'è uno script che sa svegliarla, chiamato `script.accendi_` e il nome
+della sua entità. Con una TV sola va bene anche `script.accendi_tv`.
 
 ## Aggiornamenti
 

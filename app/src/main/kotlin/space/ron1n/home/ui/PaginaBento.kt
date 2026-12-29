@@ -62,15 +62,15 @@ private enum class Presa {
   TOGLI,
 }
 
-/** Il widget sotto il dito: quanto si è mosso e cosa gli si sta facendo. */
+/** La carta sotto il dito: quanto si è mosso e cosa gli si sta facendo. */
 private data class Trascinato(val chiave: String, val presa: Presa, val dito: Offset)
 
 /**
- * La griglia di widget (HOME-011). Tenere premuto apre la modifica e con lo
+ * Il Bentō (HOME-011): una griglia di carte. Tenere premuto apre la modifica e con lo
  * stesso dito si sposta già; dall'angolo in basso a destra si ridimensiona.
  */
 @Composable
-fun PaginaWidget(
+fun PaginaBento(
   posti: List<Posto>,
   modifica: Boolean,
   onModifica: (Boolean) -> Unit,
@@ -85,11 +85,12 @@ fun PaginaWidget(
     val passo = with(LocalDensity.current) { Offset((colonna + SPAZIO).toPx(), (RIGA + SPAZIO).toPx()) }
     // Come resterebbe lasciando adesso: gli altri si spostano mentre si trascina.
     val anteprima = trascinato?.let { posti.muovi(it, passo) } ?: posti
+    // In modifica due righe in più: una per spostarci le carte, una che resta sotto la barra.
     val righe = maxOf(anteprima.righe, posti.righe) + if (modifica) 2 else 0
 
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
       Box(Modifier.fillMaxWidth().height((RIGA + SPAZIO) * righe)) {
-        if (posti.isEmpty()) BasicText("Nessun widget: tocca Modifica per aggiungerne", style = testo(20.sp, Colori.tenue))
+        if (posti.isEmpty()) BasicText("Nessun riquadro: tocca Modifica in Opzioni per aggiungerne", style = testo(20.sp, Colori.tenue))
         val mosso = trascinato
         if (mosso != null && mosso.presa != Presa.TOGLI) {
           // Dove finirà il widget che si sta muovendo.
@@ -106,6 +107,8 @@ fun PaginaWidget(
             Casella(
               // Chi si sta trascinando resta al suo posto e segue il dito solo nel disegno.
               posto = if (suo != null) p else anteprima.first { it.chiave == p.chiave },
+              // Allargandola si vede subito cosa mostrerà.
+              mostrato = anteprima.first { it.chiave == p.chiave },
               dito = suo?.dito ?: Offset.Zero,
               presa = suo?.presa,
               colonna = colonna,
@@ -145,6 +148,7 @@ private fun List<Posto>.muovi(t: Trascinato, passo: Offset): List<Posto> {
 @Composable
 private fun Casella(
   posto: Posto,
+  mostrato: Posto,
   dito: Offset,
   presa: Presa?,
   colonna: Dp,
@@ -241,7 +245,7 @@ private fun Casella(
             .requiredSize((larga + dito.x.toDp()).coerceAtLeast(colonna), (alta + dito.y.toDp()).coerceAtLeast(RIGA))
         }
     Box(conDito) {
-      widget(posto, Modifier.fillMaxSize())
+      widget(mostrato, Modifier.fillMaxSize())
       if (modifica) {
         Box(Modifier.fillMaxSize().border(2.dp, Colori.tenue, RoundedCornerShape(28.dp)))
         Box(Modifier.align(Alignment.TopStart).padding(4.dp)) { Icona(R.drawable.ic_togli, Colori.rosso, Colori.suRosso, 36.dp) }
@@ -253,7 +257,7 @@ private fun Casella(
 
 /** Quello che si può ancora mettere nella griglia. */
 @Composable
-fun AggiungiWidget(posti: List<Posto>, casa: Casa, conNuvio: Boolean, onAggiungi: (TipoWidget, String?) -> Unit, onChiudi: () -> Unit) {
+fun AggiungiCarta(posti: List<Posto>, casa: Casa, conNuvio: Boolean, onAggiungi: (TipoWidget, String?) -> Unit, onChiudi: () -> Unit) {
   val presenti = posti.map { it.chiave }.toSet()
   val possibili =
     TipoWidget.entries.flatMap { t ->
@@ -269,7 +273,7 @@ fun AggiungiWidget(posti: List<Posto>, casa: Casa, conNuvio: Boolean, onAggiungi
     }.filter { (t, cosa, _) -> "$t ${cosa.orEmpty()}" !in presenti }
 
   Sopra(onChiudi) {
-    BasicText("Aggiungi un widget", style = titolo(26.sp))
+    BasicText("Aggiungi un riquadro", style = titolo(26.sp))
     if (possibili.isEmpty()) BasicText("Sono già tutti nella griglia", style = testo(17.sp, Colori.tenue))
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
       for ((t, cosa, nome) in possibili) Pulsante(nome, { onAggiungi(t, cosa) }, Modifier.fillMaxWidth())

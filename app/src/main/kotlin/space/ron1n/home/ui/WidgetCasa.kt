@@ -30,21 +30,39 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import space.ron1n.home.Home
 import space.ron1n.home.R
 import space.ron1n.home.casa.Automazione
+import space.ron1n.home.casa.CONDIZIONI
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Meteo
 import space.ron1n.home.casa.Oggi
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Sole
+import space.ron1n.home.casa.adesso
+import space.ron1n.home.casa.dati
 import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.kWh
+import space.ron1n.home.casa.oggi
+import space.ron1n.home.casa.ore
+import space.ron1n.home.casa.problema
 import space.ron1n.home.casa.prossime
 import space.ron1n.home.casa.riepiloghi
 import space.ron1n.home.casa.scala
+import space.ron1n.home.nuvio.Titolo
 
-private val SOLO_ORA = DateTimeFormatter.ofPattern("HH")
+internal val SOLO_ORA: DateTimeFormatter = DateTimeFormatter.ofPattern("HH")
+internal val SOLO_MINUTI: DateTimeFormatter = DateTimeFormatter.ofPattern("mm")
+private val DATA_ESTESA: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
+
+/** "Martedì 29 dicembre": alcuni tablet mettono maiuscolo anche il mese. */
+internal fun ZonedDateTime.perEsteso() = format(DATA_ESTESA).lowercase(Locale.ITALIAN).replaceFirstChar { it.uppercase() }
+
+/** "9° · Poco nuvoloso", quello che si sa. */
+internal fun Meteo.inBreve() = listOfNotNull(gradi?.let { "$it°" }, descrizione().ifEmpty { null }).joinToString(" · ")
 
 /** Un'icona in un tondo pieno. */
 @Composable
@@ -54,17 +72,9 @@ fun Icona(@DrawableRes icona: Int, fondo: Color, colore: Color, lato: Dp = 44.dp
   }
 }
 
+/** [quante] ore in fila; se è alto le stesse ore vanno in colonna, su [righe] righe. */
 @Composable
-fun WidgetOra(modifier: Modifier = Modifier) {
-  val adesso = adesso()
-  Scheda(modifier) {
-    BasicText(oraAdesso(), style = numeri(76.sp), maxLines = 1)
-    BasicText(adesso.perEsteso(), style = testo(19.sp, Colori.tenue), maxLines = 1)
-  }
-}
-
-@Composable
-fun WidgetMeteo(meteo: Meteo?, modifier: Modifier = Modifier) {
+fun WidgetMeteo(meteo: Meteo?, modifier: Modifier = Modifier, quante: Int = 4, righe: Int = 0) {
   Scheda(modifier) {
     if (meteo == null) {
       Titolo("Meteo", "Non disponibile")
@@ -78,7 +88,18 @@ fun WidgetMeteo(meteo: Meteo?, modifier: Modifier = Modifier) {
       }
       Image(painterResource(icona(meteo)), null, Modifier.size(48.dp), colorFilter = ColorFilter.tint(Colori.meteo))
     }
-    val ore = meteo.prossime(adesso())
+    if (righe >= 3) {
+      for (o in meteo.prossime(adesso(), righe)) {
+        Row(Modifier.fillMaxWidth().height(26.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+          BasicText(o.quando.atZone(ZoneId.systemDefault()).format(SOLO_ORA), style = numeri(16.sp).copy(color = Colori.tenue))
+          Image(painterResource(iconaMeteo(o.condizione)), null, Modifier.size(22.dp), colorFilter = ColorFilter.tint(Colori.meteo))
+          BasicText(CONDIZIONI[o.condizione].orEmpty(), Modifier.weight(1f), style = testo(15.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
+          BasicText("${o.gradi}°", style = numeri(17.sp))
+        }
+      }
+      return@Scheda
+    }
+    val ore = meteo.prossime(adesso(), quante)
     if (ore.isNotEmpty()) {
       Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         for (o in ore) {
@@ -92,12 +113,12 @@ fun WidgetMeteo(meteo: Meteo?, modifier: Modifier = Modifier) {
   }
 }
 
-/** Le scene come pulsanti tondi, tre per riga. */
+/** Le scene come pulsanti tondi. */
 @Composable
-fun WidgetScene(scene: List<Scena>, onScena: (Scena) -> Unit, inCorso: (Scena) -> Boolean, modifier: Modifier = Modifier, scorre: Boolean = false) {
+fun WidgetScene(scene: List<Scena>, onScena: (Scena) -> Unit, inCorso: (Scena) -> Boolean, modifier: Modifier = Modifier, scorre: Boolean = false, perRiga: Int = 3) {
   Scheda(modifier, scorre) {
     if (scene.isEmpty()) Titolo("Scene", "Creale in Home Assistant e compaiono qui")
-    for (riga in scene.chunked(3)) {
+    for (riga in scene.chunked(perRiga)) {
       Row(Modifier.fillMaxWidth()) {
         for (s in riga) {
           Column(
@@ -112,7 +133,7 @@ fun WidgetScene(scene: List<Scena>, onScena: (Scena) -> Unit, inCorso: (Scena) -
             BasicText(s.nome, style = testo(17.sp, peso = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
           }
         }
-        repeat(3 - riga.size) { Spacer(Modifier.weight(1f)) }
+        repeat(perRiga - riga.size) { Spacer(Modifier.weight(1f)) }
       }
     }
   }
@@ -139,13 +160,13 @@ fun RiquadroScena(scena: Scena, sotto: String, inCorso: Boolean, modifier: Modif
 }
 
 @Composable
-fun WidgetStanze(casa: Casa, onStanza: (String) -> Unit, modifier: Modifier = Modifier, scorre: Boolean = false) {
+fun WidgetStanze(casa: Casa, onStanza: (String) -> Unit, modifier: Modifier = Modifier, scorre: Boolean = false, colonne: Int = 1) {
   Scheda(modifier, scorre) {
     val stanze = casa.riepiloghi()
     Titolo("Stanze", "Assegna i dispositivi alle stanze in Home Assistant".takeIf { stanze.isEmpty() })
-    for (s in stanze) {
+    Griglia(stanze, colonne) { s ->
       Row(
-        Modifier.fillMaxWidth().toccabile(24.dp, s.nome) { onStanza(s.nome) }.heightIn(min = 56.dp),
+        Modifier.weight(1f).toccabile(24.dp, s.nome) { onStanza(s.nome) }.heightIn(min = 56.dp),
         Arrangement.spacedBy(14.dp),
         Alignment.CenterVertically,
       ) {

@@ -9,9 +9,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +65,7 @@ import space.ron1n.home.ui.Chiama
 import space.ron1n.home.ui.Colori
 import space.ron1n.home.ui.Fondo
 import space.ron1n.home.ui.InserisciPin
+import space.ron1n.home.ui.Salvaschermo
 import space.ron1n.home.ui.SchermataCasa
 import space.ron1n.home.ui.Sfocata
 import space.ron1n.home.ui.adesso
@@ -135,12 +143,19 @@ private const val ORE_TRA_I_CONTROLLI = 24
 /** Quanto resta accesa di notte la luce dello schermo bloccato, da 0 a 1. */
 private const val LUCE_NOTTE = 0.04f
 
+private const val COMPARE_MS = 900
+private const val SPARISCE_MS = 350
+
 @Composable
 private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultimoTocco: Long, finta: Finta?) {
   val pin = remember { ArchivioPin(preferenze) }
   var schermata by remember { mutableStateOf(Schermata.BLOCCATA) }
   var scopo by remember { mutableStateOf(Scopo.SBLOCCA) }
-  val blocca = { schermata = Schermata.BLOCCATA }
+  var bloccataAlle by remember { mutableLongStateOf(0L) }
+  val blocca = {
+    bloccataAlle = SystemClock.elapsedRealtime()
+    schermata = Schermata.BLOCCATA
+  }
 
   var accesso by remember { mutableStateOf(preferenze.accesso) }
   fun cambiaAccesso(nuovo: Accesso?) {
@@ -215,6 +230,7 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
         scopo = if (attivo) Scopo.ATTIVA else Scopo.DISATTIVA
         schermata = Schermata.PIN
       },
+      salvaschermo = blocca,
     )
   LaunchedEffect(nuvio) {
     while (nuvio != null) {
@@ -229,7 +245,8 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
     blocca()
   }
   // Senza PIN basta un tocco qualsiasi; di notte, con lo schermo abbassato, quel tocco accende e basta.
-  LaunchedEffect(ultimoTocco) { if (!opzioni.pin && schermata == Schermata.BLOCCATA) schermata = Schermata.CASA }
+  // Il tocco che ha bloccato, per esempio su "Mostra ora", non conta.
+  LaunchedEffect(ultimoTocco) { if (!opzioni.pin && ultimoTocco > bloccataAlle && schermata == Schermata.BLOCCATA) schermata = Schermata.CASA }
   BackHandler { blocca() }
 
   // Anche se un comando partisse per altre vie, per esempio da una tastiera, senza PIN non arriva.
@@ -265,18 +282,33 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
     }
   }
 
+  // Finché non si è entrati in Home Assistant non c'è una casa da mostrare.
+  val salvaschermo = schermata == Schermata.BLOCCATA && opzioni.salvaschermo && (ha != null || finta != null)
+  // La casa sotto non si disegna finché il paesaggio la copre tutta.
+  var coperta by remember { mutableStateOf(false) }
+
   // Lo sfondo sta dentro, così si disegna una volta sola e si sfoca con il resto.
   Box(Modifier.fillMaxSize()) {
     // La casa si vede sempre; da bloccata il primo tocco non comanda, chiede il PIN.
-    Sfocata(attiva = schermata == Schermata.PIN, legge = schermata == Schermata.CASA || (schermata == Schermata.BLOCCATA && !opzioni.pin)) { Fondo { home() } }
+    Sfocata(attiva = schermata == Schermata.PIN, legge = schermata == Schermata.CASA || (schermata == Schermata.BLOCCATA && !opzioni.pin && !salvaschermo)) {
+      Box(Modifier.drawWithContent { if (!coperta) drawContent() }) { Fondo { home() } }
+    }
+    AnimatedVisibility(salvaschermo, enter = fadeIn(tween(COMPARE_MS)), exit = fadeOut(tween(SPARISCE_MS))) {
+      val ferma = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+      DisposableEffect(ferma) {
+        coperta = ferma
+        onDispose { coperta = false }
+      }
+      Salvaschermo(casa, "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA })
+    }
     when (schermata) {
       Schermata.BLOCCATA ->
-        if (opzioni.pin || bassa) {
+        if (opzioni.pin || bassa || salvaschermo) {
           Box(
-            Modifier.fillMaxSize().toccabile(0.dp, if (opzioni.pin) "Sblocca" else "Accendi") {
+            Modifier.fillMaxSize().toccabile(0.dp, if (opzioni.pin) "Sblocca" else if (salvaschermo) "Apri" else "Accendi") {
               scopo = Scopo.SBLOCCA
               schermata = if (opzioni.pin) Schermata.PIN else Schermata.CASA
-            }.semantics { contentDescription = if (opzioni.pin) "Casa bloccata" else "Schermo abbassato" },
+            }.semantics { contentDescription = if (salvaschermo) "Salvaschermo" else if (opzioni.pin) "Casa bloccata" else "Schermo abbassato" },
           )
         }
       Schermata.PIN ->

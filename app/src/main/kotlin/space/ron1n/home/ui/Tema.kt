@@ -57,9 +57,9 @@ class Tavolozza(
   /** Il sigillo: null se è quello rosso, altrimenti fondo e segno. */
   val sigillo: Pair<Color, Color>? = null,
   val kanji: Boolean = false,
-  /** I cieli della home Orizzonte: da 0 a 1 il giorno, da 1 a 2 la notte ([cielo]). */
+  /** I cieli del salvaschermo: da 0 a 1 il giorno, da 1 a 2 la notte ([cielo]). */
   val cieli: List<Pair<Float, Cielo>>,
-  val mare: Mare,
+  val aurora: Color,
 )
 
 /** Un'ora del giorno: cielo dall'alto in basso, terre dalla più lontana alla più vicina. */
@@ -74,9 +74,6 @@ class Cielo(
   /** Torii, ponti e aceri. */
   val tinta: Color,
 )
-
-/** Le onde della home Marea, da quella dietro a quella davanti. */
-class Mare(val dietro: Color, val davanti: Color, val trama: Color, val schiuma: Color, val barca: Color)
 
 /** I colori per tipo; [velo] è quanto tingono un riquadro intero. */
 class Accenti(val luci: Color, val prese: Color, val robot: Color, val velo: Float)
@@ -116,6 +113,9 @@ private val CIELI_SCURI =
     1.88f to Cielo(colori(0xFF0D1636, 0xFF34437F, 0xFF8C6B94), colori(0xFF414B80, 0xFF2B3463, 0xFF1B2347, 0xFF0D132C), Color(0xFFB4B6D2), Color(0xFFF4F4FF), Color.White.copy(alpha = 0.18f), 0.6f, Color(0xFFA83C40)),
     2f to Cielo(colori(0xFF26346E, 0xFF8A6BA0, 0xFFF0A184), colori(0xFF62588F, 0xFF453F74, 0xFF2C2B57, 0xFF161936), Color(0xFFE2CBD6), Color(0xFFFFF4E8), Color.White.copy(alpha = 0.2f), 0.2f, Color(0xFFB84138)),
   )
+
+/** Il giorno e la notte sono quelli veri, qualunque sia il tema scelto. */
+private val CIELI_VETRO = CIELI_CHIARI + CIELI_SCURI
 
 /** Il cielo a [quando], da 0 a 2, sfumando tra i due più vicini. */
 internal fun List<Pair<Float, Cielo>>.cielo(quando: Float): Cielo {
@@ -162,7 +162,7 @@ val RON1N =
     luce = Color(0xFFFFC27A),
     kanji = true,
     cieli = CIELI_RON1N,
-    mare = Mare(Color(0xFF4A0D0F), Color(0xFFB0161A), Color(0xFFFF6A5C).copy(alpha = 0.32f), Color(0xFFF2F2F2), Color(0xFF8A6A60)),
+    aurora = Color(0xFFFF4A3A),
   )
 
 /** Vetro, chiaro e scuro (HOME-012). */
@@ -199,8 +199,8 @@ val VETRO_CHIARO =
     luce = Color(0xFFFFC24A),
     accenti = Accenti(Color(0xFFFFC24A), Color(0xFF35B872), Color(0xFF6EA6FF), velo = 0.42f),
     sigillo = Color(0xFF14161C) to Color(0xFFEEF2FA),
-    cieli = CIELI_CHIARI,
-    mare = Mare(Color(0xFF9CC3EE), Color(0xFF3C78B4), bianco.copy(alpha = 0.3f), bianco, Color(0xFF27405C)),
+    cieli = CIELI_VETRO,
+    aurora = Color(0xFF6CF0C0),
   )
 
 val VETRO_SCURO =
@@ -235,8 +235,9 @@ val VETRO_SCURO =
     pomelloSpento = bianco,
     luce = Color(0xFFFFC24A),
     accenti = Accenti(Color(0xFFFFC24A), Color(0xFF4FD08A), Color(0xFF7FB2FF), velo = 0.24f),
-    sigillo = bianco to Color(0xFF14161C),    cieli = CIELI_SCURI,
-    mare = Mare(Color(0xFF24376F), Color(0xFF2F5EA8), bianco.copy(alpha = 0.2f), Color(0xFFE8EEFF), Color(0xFF090F22)),
+    sigillo = bianco to Color(0xFF14161C),
+    cieli = CIELI_VETRO,
+    aurora = Color(0xFF6CF0C0),
   )
 
 /** I colori del tema scelto. Chi li legge mentre si disegna si aggiorna quando il tema cambia. */
@@ -257,7 +258,7 @@ object Colori {
   /** Le barre di un grafico non in evidenza. */
   val barra get() = tema.barra
   val barraScelta get() = tema.barraScelta
-  /** Le finestre accese, e quello che sta sul terreno di Orizzonte: scuro in ogni tema. */
+  /** Le finestre accese, e quello che sta sul buio del salvaschermo: scuro in ogni tema. */
   val finestra = Color(0xFFFFC27A)
   val suScuro = Color(0xFFF2F2F2)
   val vetroSuScuro = Color(0xFFF2F2F2).copy(alpha = 0.14f)

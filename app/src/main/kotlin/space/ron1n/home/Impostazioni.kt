@@ -16,16 +16,12 @@ import space.ron1n.home.ui.VETRO_SCURO
 enum class Principale(val nome: String) {
   CASA("Casa"),
   STANZE("Stanze"),
-  WIDGET("Widget"),
 }
 
 /** Come si presenta la pagina Casa (HOME-016). */
 enum class Home(val nome: String, val sotto: String) {
+  BENTO("Bentō", "Riquadri da spostare e ridimensionare"),
   CLASSICA("Classica", "Scene, dispositivi accesi, stanze e widget"),
-  ENSO("Ensō", "Un cerchio a pennello che si chiude durante la giornata"),
-  ORIZZONTE("Orizzonte", "Un paesaggio nuovo ogni minuto, con il sole vero e le stanze alle finestre"),
-  MAREA("Marea", "Il consumo delle ultime 24 ore è un'onda, la barca è adesso"),
-  BENTO("Bentō", "Ora, meteo, consumi, dispositivi e widget in un solo sguardo"),
 }
 
 enum class Tema(val nome: String) {
@@ -56,7 +52,7 @@ fun eNotte(ora: LocalTime): Boolean = ora.hour >= 23 || ora.hour < 7
 /** Le scelte della pagina Opzioni: valgono subito e restano sul tablet. */
 class Impostazioni(private val preferenze: SharedPreferences) {
   var principale by Scelta("principale", Principale.CASA, { it.name }) { n -> Principale.entries.firstOrNull { it.name == n } }
-  var home by Scelta("home", Home.CLASSICA, { it.name }) { n -> Home.entries.firstOrNull { it.name == n } }
+  var home by Scelta("casa", Home.BENTO, { it.name }) { n -> Home.entries.firstOrNull { it.name == n } }
   var tema by Scelta("tema", Tema.RON1N, { it.name }) { n -> Tema.entries.firstOrNull { it.name == n } }
   var aspetto by Scelta("aspetto", Aspetti.AUTOMATICO, { it.name }) { n -> Aspetti.entries.firstOrNull { it.name == n } }
   var notte by Scelta("notte", true, { it.toString() }) { it.toBooleanStrictOrNull() }
@@ -64,8 +60,11 @@ class Impostazioni(private val preferenze: SharedPreferences) {
   var pin by Scelta("chiediPin", BuildConfig.CHIEDI_PIN, { it.toString() }) { it.toBooleanStrictOrNull() }
   var dedicato by Scelta("dedicato", false, { it.toString() }) { it.toBooleanStrictOrNull() }
 
-  /** La griglia di widget, vuota finché non la si cambia. */
-  var griglia by Scelta("griglia", "", { it }) { it }
+  /** Il paesaggio animato quando nessuno tocca il tablet. */
+  var salvaschermo by Scelta("salvaschermo", true, { it.toString() }) { it.toBooleanStrictOrNull() }
+
+  /** Le carte del Bentō, vuota finché non le si cambia. */
+  var griglia by Scelta("bento", "", { it }) { it }
 
   private inner class Scelta<T>(private val chiave: String, iniziale: T, private val scrivi: (T) -> String, leggi: (String) -> T?) {
     private var valore by mutableStateOf(preferenze.getString(chiave, null)?.let(leggi) ?: iniziale)

@@ -274,6 +274,24 @@ class CasaTest {
   }
 
   @Test
+  fun `una TV che dorme si accende con il suo script, se c'è`() {
+    fun tv(script: String) =
+      casa(applica(emptyMap(), oggetto("""{"a":{"media_player.tv":{"s":"unavailable","a":{"device_class":"tv"}}$script}}""")), Registro()).dispositivi.single()
+    assertNull(tv("").risveglio)
+    val conScript = tv(""","script.accendi_tv":{"s":"off","a":{}}""")
+    assertEquals("script.accendi_tv", conScript.risveglio)
+    fun conNomi(vararg id: String) =
+      casa(applica(emptyMap(), oggetto("""{"a":{"script.accendi_tv":{"s":"off","a":{}}${id.joinToString("") { ""","$it":{"s":"off","a":{"device_class":"tv"}}""" }}}}""")), Registro()).dispositivi
+    assertEquals("script.accendi_tv", conNomi("media_player.sala").single().risveglio)
+    // Con due TV non si sa quale delle due accenderebbe.
+    assertTrue(conNomi("media_player.sala", "media_player.camera").all { it.risveglio == null })
+    // Tornata in rete ma ancora spenta: si aspetta che si accenda davvero.
+    assertFalse(conScript.haRisposto(conScript))
+    assertFalse(conScript.copy(stato = "off").haRisposto(conScript))
+    assertTrue(conScript.copy(stato = "idle").haRisposto(conScript))
+  }
+
+  @Test
   fun `i numeri di ron1nOS, e niente widget senza`() {
     fun con(stati: String) = casa(applica(emptyMap(), oggetto("""{"a":{$stati}}""")), Registro()).ron1nos
     val dati =
