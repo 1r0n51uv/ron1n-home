@@ -97,11 +97,33 @@ data class Lettore(
   val copertina: String?,
   val volume: Int?,
   private val funzioni: Int,
+  /** Solo per la TV: il telecomando di Home Assistant, per volume e salti ([Tasto]). */
+  val telecomando: String? = null,
+  /** Solo quando lo dice ron1n tvOS (HOME-018). */
+  val tempo: Tempo? = null,
 ) {
   val suona
     get() = stato == "playing" || stato == "buffering"
 
   fun sa(funzione: Funzione) = funzioni and funzione.bit != 0
+}
+
+/** A che punto è un video: [secondi] all'istante [visto], su una [durata]. */
+data class Tempo(val secondi: Int, val durata: Int, val visto: Instant) {
+  /** Dove è arrivato adesso: tra una notizia e l'altra il tempo lo conta il tablet, se il video [scorre]. */
+  fun a(adesso: Instant, scorre: Boolean): Int =
+    (secondi + if (scorre) Duration.between(visto, adesso).seconds.coerceIn(0, PAZIENZA_TV) else 0).coerceIn(0, durata.toLong()).toInt()
+}
+
+/** Dopo tanto senza notizie Home Assistant dà la TV per ferma: oltre non si conta. */
+private const val PAZIENZA_TV = 120L
+
+/** I tasti del telecomando che Home Assistant sa premere sulla TV. */
+enum class Tasto(val comando: String) {
+  INDIETRO("REWIND"),
+  AVANTI("FAST_FORWARD"),
+  VOLUME_MENO("VOLUME_DOWN"),
+  VOLUME_PIU("VOLUME_UP"),
 }
 
 /** I bit di `supported_features` dei lettori. */
@@ -155,6 +177,8 @@ data class Casa(
   val automazioni: List<Automazione> = emptyList(),
   val meteo: Meteo? = null,
   val sole: Sole? = null,
+  /** La TV su cui si può far partire un titolo, se Home Assistant ha lo script (HOME-018). */
+  val riproduceSu: String? = null,
 ) {
   val stanze
     get() = dispositivi.mapNotNull { it.stanza }.distinct()
@@ -176,6 +200,8 @@ data class Registro(
   /** Il dispositivo di ogni entità, e il nome di ogni dispositivo. */
   val apparecchi: Map<String, String> = emptyMap(),
   val nomi: Map<String?, String> = emptyMap(),
+  /** Il telecomando di ogni dispositivo che ne ha uno. */
+  val telecomandi: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -228,7 +254,8 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   val console = playstation.values.flatMap { it.values }.filter { it.startsWith("media_player.") }.toSet()
   val nomiApparecchi =
     dispositivi.mapNotNull { d -> d.jsonObject.run { (testo("name_by_user") ?: testo("name"))?.let { testo("id") to it } } }.toMap()
-  return Registro(stanze, nascoste, console, account, confermate, apparecchi, nomiApparecchi)
+  val telecomandi = apparecchi.filterKeys { it.startsWith("remote.") }.entries.associate { (id, apparecchio) -> apparecchio to id }
+  return Registro(stanze, nascoste, console, account, confermate, apparecchi, nomiApparecchi, telecomandi)
 }
 
 private val INTEGRAZIONI_ROBOT = setOf("roborock")
@@ -276,7 +303,11 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
   return Casa(
     scene.sortedWith(compareBy({ s -> PRIME.indexOf(s.nome.lowercase()).let { if (it < 0) PRIME.size else it } }, { it.nome })),
     dispositivi.sortedWith(compareBy(nullsLast<String>()) { d: Dispositivo -> d.stanza }.thenBy { it.tipo }.thenBy { it.nome }),
-    visibili.filterKeys { it.startsWith("media_player.") && it !in registro.console }.mapNotNull { (id, e) -> lettore(id, nome(id, e), e) }
+    visibili.filterKeys { it.startsWith("media_player.") && it !in registro.console }.mapNotNull { (id, e) ->
+        if (e.attributi["device_class"]?.testo() != "tv") lettore(id, nome(id, e), e)
+        // Con due TV non si sa di quale parla ron1n tvOS.
+        else televisore(id, nome(id, e), e, entita[IN_ONDA].takeIf { tv == 1 }, registro.apparecchi[id]?.let { registro.telecomandi[it] })
+      }
       .sortedWith(compareBy({ !it.suona }, { it.nome })),
     console(visibili, registro),
     consolePc(entita),
@@ -290,6 +321,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
       Meteo(it.stato, it.attributi.numero("temperature")?.roundToInt())
     },
     entita["sun.sun"]?.let { Sole(it.stato == "above_horizon", it.istante("next_rising"), it.istante("next_setting")) },
+    dispositivi.singleOrNull { it.tipo == Tipo.TV }?.id?.takeIf { entita[RIPRODUCI]?.stato !in ASSENTI + null },
   )
 }
 
@@ -315,6 +347,48 @@ private fun lettore(id: String, nome: String, e: Entita): Lettore? {
     e.attributi.numero("supported_features")?.toInt() ?: 0,
   )
 }
+
+/** Cosa c'è nel player di ron1n tvOS, e lo script che ci fa partire un titolo (INFRA-019 nel repo `ron1n`). */
+private const val IN_ONDA = "sensor.tv_in_onda"
+const val RIPRODUCI = "script.tv_riproduci"
+
+/**
+ * La TV: titolo e tempo li dice ron1n tvOS ([inOnda]), più pronto di Home Assistant, che la interroga ogni tanto.
+ * Delle altre app si sa solo il nome, e solo se Home Assistant le conosce.
+ */
+private fun televisore(id: String, nome: String, e: Entita, inOnda: Entita?, telecomando: String?): Lettore? {
+  if (e.stato in ASSENTI || e.stato == "off" || e.stato == "standby") return null
+  val funzioni = e.attributi.numero("supported_features")?.toInt() ?: 0
+  if (inOnda?.stato == "riproduzione" || inOnda?.stato == "pausa") {
+    fun attributo(chiave: String) = inOnda.attributi[chiave]?.testo()?.ifBlank { null }
+    val visto = inOnda.attributi.numero("visto")?.toLong()
+    val durata = inOnda.attributi.numero("durata")?.toInt() ?: 0
+    return Lettore(
+      id,
+      nome,
+      if (inOnda.stato == "pausa") "paused" else "playing",
+      attributo("titolo") ?: "ron1n tvOS",
+      attributo("sotto") ?: "In diretta".takeIf { attributo("diretta") == "true" },
+      attributo("immagine"),
+      null,
+      funzioni,
+      telecomando,
+      if (visto != null && durata > 0) Tempo(inOnda.attributi.numero("posizione")?.toInt() ?: 0, durata, Instant.ofEpochSecond(visto)) else null,
+    )
+  }
+  lettore(id, nome, e)?.let { return it.copy(telecomando = telecomando) }
+  // Un'app che Home Assistant non conosce arriva come `com.esempio.app`.
+  val app = e.attributi["source"]?.testo()?.takeIf { it.isNotBlank() && '.' !in it } ?: return null
+  return when (e.stato) {
+    "playing" -> "In riproduzione"
+    "paused" -> "In pausa"
+    else -> null
+  }?.let { Lettore(id, nome, e.stato, app, it, null, null, funzioni, telecomando) }
+}
+
+/** `1:02:07`, `4:05`. */
+fun orologio(secondi: Int): String =
+  if (secondi >= 3600) "%d:%02d:%02d".format(secondi / 3600, secondi / 60 % 60, secondi % 60) else "%d:%02d".format(secondi / 60, secondi % 60)
 
 /** Null quando non c'è nemmeno un numero: il widget non occupa spazio. */
 private fun ron1nos(entita: Map<String, Entita>): Ron1nos? {

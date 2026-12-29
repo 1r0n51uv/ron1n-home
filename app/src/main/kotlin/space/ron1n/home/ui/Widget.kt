@@ -36,7 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -48,10 +50,13 @@ import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Funzione
 import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.Ron1nos
+import space.ron1n.home.casa.Tasto
+import space.ron1n.home.casa.Tempo
 import space.ron1n.home.casa.Tipo
 import space.ron1n.home.casa.dati
 import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.ore
+import space.ron1n.home.casa.orologio
 import space.ron1n.home.casa.scaricamenti
 
 private const val PASSO_VOLUME = 5
@@ -124,7 +129,9 @@ fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String)
         lettore.sotto?.let { BasicText(it, style = testo(15.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }
     }
+    lettore.tempo?.let { TempoVideo(it, lettore.suona) }
     val puoPausa = lettore.sa(Funzione.PAUSA) || lettore.sa(Funzione.RIPRENDI)
+    if (lettore.telecomando != null) return@Scheda ComandiTv(lettore, comandi, puoPausa) { manda(it) }
     if (puoPausa || lettore.sa(Funzione.AVANTI) || lettore.sa(Funzione.VOLUME)) {
       Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         val volume = lettore.volume?.takeIf { lettore.sa(Funzione.VOLUME) }
@@ -148,6 +155,40 @@ fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String)
         if (volume != null) Tondo(R.drawable.ic_volume_piu, "Alza il volume", lato = 48.dp) { cambia(volume + PASSO_VOLUME) }
       }
     }
+  }
+}
+
+/** Dove è arrivato il video: tra una notizia e l'altra avanza da solo. */
+@Composable
+private fun TempoVideo(tempo: Tempo, scorre: Boolean) {
+  val secondi by produceState(tempo.a(Instant.now(), scorre), tempo, scorre) {
+    while (true) {
+      value = tempo.a(Instant.now(), scorre)
+      delay(1000)
+    }
+  }
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Avanzamento((secondi * 100L / tempo.durata).toInt())
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+      BasicText(orologio(secondi), style = numeri(14.sp))
+      BasicText(orologio(tempo.durata), style = numeri(14.sp).copy(color = Colori.tenue))
+    }
+  }
+}
+
+/** La TV si comanda come dal telecomando: volume, 10 secondi indietro o avanti e pausa (HOME-018). */
+@Composable
+private fun ComandiTv(l: Lettore, comandi: Comandi, puoPausa: Boolean, manda: (String) -> Unit) {
+  Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    Tondo(R.drawable.ic_volume_meno, "Abbassa il volume", lato = 48.dp) { comandi.premi(l, Tasto.VOLUME_MENO) }
+    Tondo(R.drawable.ic_salta_indietro, "Indietro di 10 secondi", lato = 48.dp) { comandi.premi(l, Tasto.INDIETRO) }
+    if (puoPausa) {
+      Tondo(if (l.suona) R.drawable.ic_pausa else R.drawable.ic_riprendi, if (l.suona) "Pausa" else "Riprendi", primario = true) {
+        manda(if (l.suona) "media_pause" else "media_play")
+      }
+    }
+    Tondo(R.drawable.ic_salta_avanti, "Avanti di 10 secondi", lato = 48.dp) { comandi.premi(l, Tasto.AVANTI) }
+    Tondo(R.drawable.ic_volume_piu, "Alza il volume", lato = 48.dp) { comandi.premi(l, Tasto.VOLUME_PIU) }
   }
 }
 

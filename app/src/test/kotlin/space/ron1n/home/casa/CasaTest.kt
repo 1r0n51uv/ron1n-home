@@ -209,6 +209,71 @@ class CasaTest {
     assertNull(casa.lettori.last().sotto)
   }
 
+  private fun conTv(stato: String, altro: String = "", attributi: String = "") =
+    casa(
+      applica(
+        emptyMap(),
+        oggetto("""{"a":{"media_player.sala":{"s":"$stato","a":{"friendly_name":"TV","device_class":"tv","supported_features":16385$attributi}}$altro}}"""),
+      ),
+      registro(
+        elenco("[]"),
+        elenco("[]"),
+        oggetto("""{"entities":[{"ei":"media_player.sala","di":"t"},{"ei":"remote.sala","di":"t"}]}"""),
+      ),
+    )
+
+  private fun inOnda(stato: String) =
+    ""","sensor.tv_in_onda":{"s":"$stato","a":{"visto":1000,"titolo":"Serie","sotto":"S1 E2","immagine":"https://esempio.it/a.jpg",
+    "posizione":60,"durata":3000,"diretta":false}}"""
+
+  @Test
+  fun `della TV si vede il titolo che dice ron1n tvOS`() {
+    val tv = conTv("idle", inOnda("riproduzione")).lettori.single()
+    assertEquals(listOf("Serie", "S1 E2", "https://esempio.it/a.jpg", "remote.sala"), listOf(tv.titolo, tv.sotto, tv.copertina, tv.telecomando))
+    assertTrue(tv.suona && tv.sa(Funzione.PAUSA))
+    assertEquals(Tempo(60, 3000, Instant.ofEpochSecond(1000)), tv.tempo)
+    // Lo stato di Home Assistant arriva più tardi: vale quello della TV.
+    assertFalse(conTv("playing", inOnda("pausa")).lettori.single().suona)
+    assertEquals(emptyList<Lettore>(), conTv("off", inOnda("riproduzione")).lettori)
+    assertEquals(emptyList<Lettore>(), conTv("idle", inOnda("ferma")).lettori)
+  }
+
+  @Test
+  fun `delle altre app della TV si vede il nome, se si conosce`() {
+    fun app(stato: String, nome: String) = conTv(stato, attributi = ""","source":"$nome"""").lettori.singleOrNull()
+    assertEquals("Netflix" to "In riproduzione", app("playing", "Netflix")!!.run { titolo to sotto })
+    assertEquals("In pausa", app("paused", "Netflix")!!.sotto)
+    assertNull(app("idle", "Netflix"))
+    assertNull(app("playing", "it.ron1n.tvos"))
+  }
+
+  @Test
+  fun `con due TV non si indovina quale va in onda`() {
+    val altra = ""","media_player.camera":{"s":"idle","a":{"device_class":"tv"}},"script.tv_riproduci":{"s":"off","a":{}}"""
+    val casa = conTv("idle", inOnda("riproduzione") + altra)
+    assertEquals(emptyList<Lettore>(), casa.lettori)
+    assertNull(casa.riproduceSu)
+  }
+
+  @Test
+  fun `un titolo si fa partire solo se c'è lo script, anche a TV spenta`() {
+    assertNull(conTv("idle").riproduceSu)
+    assertEquals("media_player.sala", conTv("unavailable", ""","script.tv_riproduci":{"s":"off","a":{}}""").riproduceSu)
+    assertNull(conTv("idle", ""","script.tv_riproduci":{"s":"unavailable","a":{}}""").riproduceSu)
+  }
+
+  @Test
+  fun `tra una notizia e l'altra il tempo lo conta il tablet`() {
+    val tempo = Tempo(60, 3000, Instant.ofEpochSecond(1000))
+    assertEquals(75, tempo.a(Instant.ofEpochSecond(1015), scorre = true))
+    assertEquals(60, tempo.a(Instant.ofEpochSecond(1015), scorre = false))
+    // Orologi non allineati, notizie finite e fine del video.
+    assertEquals(60, tempo.a(Instant.ofEpochSecond(900), scorre = true))
+    assertEquals(180, tempo.a(Instant.ofEpochSecond(9000), scorre = true))
+    assertEquals(3000, tempo.copy(secondi = 2990).a(Instant.ofEpochSecond(1060), scorre = true))
+    assertEquals(listOf("4:05", "1:02:07"), listOf(orologio(245), orologio(3727)))
+  }
+
   @Test
   fun `la PlayStation mostra il gioco e i trofei dell'account, non quelli degli amici`() {
     val registro =
