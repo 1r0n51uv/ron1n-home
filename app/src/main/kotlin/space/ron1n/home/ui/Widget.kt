@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -57,8 +58,8 @@ private const val PASSO_VOLUME = 5
 
 /** Avvia, pausa e torna alla base (HOME-006). */
 @Composable
-fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modifier) {
-  Scheda(modifier) {
+fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modifier, superficie: Color = Colori.vetro) {
+  Scheda(modifier, superficie = superficie, verticale = Alignment.CenterVertically) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
       val (fondo, colore) = if (robot.raggiungibile) Colori.tondoSuVetro(Tipo.ROBOT) else Colori.rosso to Colori.suRosso
       Box(Modifier.size(44.dp), Alignment.Center) {
@@ -251,10 +252,23 @@ private fun Pillola(@DrawableRes icona: Int, nome: String, onClick: () -> Unit) 
 
 /** La superficie di un widget. [scorre] serve dove l'altezza è fissa e il contenuto può essere più lungo. */
 @Composable
-fun Scheda(modifier: Modifier = Modifier, scorre: Boolean = false, contenuto: @Composable ColumnScope.() -> Unit) {
+fun Scheda(
+  modifier: Modifier = Modifier,
+  scorre: Boolean = false,
+  superficie: Color = Colori.vetro,
+  /** Dove sta il contenuto quando l'altezza è fissa e ne avanza. */
+  verticale: Alignment.Vertical = Alignment.Top,
+  contenuto: @Composable ColumnScope.() -> Unit,
+) {
   Column(
-    modifier.fillMaxWidth().vetro(28.dp).then(if (scorre) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(16.dp),
-    Arrangement.spacedBy(14.dp),
+    modifier
+      .fillMaxWidth()
+      .vetro(28.dp, superficie)
+      // Metà del margine resta ferma, così quello che scorre non passa sul bordo.
+      .padding(vertical = 8.dp)
+      .then(if (scorre) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+      .padding(horizontal = 16.dp, vertical = 8.dp),
+    Arrangement.spacedBy(14.dp, verticale),
   ) {
     contenuto()
   }

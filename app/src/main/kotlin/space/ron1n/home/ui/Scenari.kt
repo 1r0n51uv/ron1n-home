@@ -180,7 +180,8 @@ private fun DrawScope.monte(c: Cielo) {
       lineTo(496f, 382f)
       close()
     }
-  clipPath(monte) { drawPath(neve, c.neve) }
+  // Non un ritaglio: su Android il suo bordo è seghettato.
+  drawPath(Path.combine(PathOperation.Intersect, neve, monte), c.neve)
 }
 
 private fun DrawScope.cresta(colore: Color, base: Float, alta: Float, onda: Float, inizio: Float) {
@@ -301,7 +302,7 @@ private fun DrawScope.bambu(c: Cielo, caso: Caso) {
   nebbia(c, 600f)
   terra(c)
   casa(c.terre[3])
-  for (x in listOf(640f, 676f, 724f, 1212f, 1244f, 1268f)) canna(c.terre[3], x, 720f, 15 + caso.prossimo() * 7, 0f, caso, foglie = 13)
+  for (x in listOf(664f, 698f, 736f, 1212f, 1244f, 1268f)) canna(c.terre[3], x, 720f, 15 + caso.prossimo() * 7, 0f, caso, foglie = 13)
   if (c.stelle > 0.3f) {
     repeat(26) {
       val dove = Offset(560 + caso.prossimo() * 720, 470 + caso.prossimo() * 240)
@@ -452,16 +453,20 @@ private fun DrawScope.acero(c: Cielo, caso: Caso) {
 internal fun DrawScope.marea(valori: List<Float>, m: Mare) {
   val sotto = 640f
   val alta = 270f
-  fun y(i: Int, quanto: Float) = sotto - alta * quanto * valori[i.coerceIn(0, valori.lastIndex)]
-  fun onda(quanto: Float, giu: Float, avanti: Int): Path =
+  // La storia arriva fino a STORIA; poi si passa al valore di adesso, dove la barca sta in piano.
+  val ultimo = valori.lastIndex
+  val punti = List(valori.size) { i -> Offset(if (i == ultimo) ADESSO else STORIA * i / (ultimo - 1), valori[i]) } + Offset(LARGA + 10, valori[ultimo])
+  val pendenze = pendenze(punti)
+  fun onda(quanto: Float, giu: Float, avanti: Float): Path =
     Path().apply {
-      val passo = LARGA / (valori.size - 1)
-      moveTo(0f, y(avanti, quanto) + giu)
-      for (i in 1..valori.lastIndex) {
-        // Curve con il controllo a metà: la linea passa morbida senza superare i valori.
-        val (da, a) = y(i - 1 + avanti, quanto) + giu to y(i + avanti, quanto) + giu
-        cubicTo(passo * (i - 0.5f), da, passo * (i - 0.5f), a, passo * i, a)
+      fun x(i: Int) = punti[i].x - avanti
+      fun y(v: Float) = sotto - alta * quanto * v + giu
+      moveTo(x(0), y(punti[0].y))
+      for (i in 1..punti.lastIndex) {
+        val terzo = (punti[i].x - punti[i - 1].x) / 3
+        cubicTo(x(i - 1) + terzo, y(punti[i - 1].y + pendenze[i - 1] * terzo), x(i) - terzo, y(punti[i].y - pendenze[i] * terzo), x(i), y(punti[i].y))
       }
+      lineTo(LARGA + 10, y(punti.last().y))
     }
   fun chiusa(linea: Path) =
     Path().apply {
@@ -470,8 +475,8 @@ internal fun DrawScope.marea(valori: List<Float>, m: Mare) {
       lineTo(0f, ALTA)
       close()
     }
-  drawPath(chiusa(onda(0.82f, -26f, 3)), m.dietro)
-  val cima = onda(1f, 0f, 0)
+  drawPath(chiusa(onda(0.82f, -26f, 70f)), m.dietro)
+  val cima = onda(1f, 0f, 0f)
   val acqua = chiusa(cima)
   drawPath(acqua, m.davanti)
   // Seigaiha: file di archi sfalsate, ognuna copre quella sopra.
@@ -492,12 +497,22 @@ internal fun DrawScope.marea(valori: List<Float>, m: Mare) {
     }
     drawRect(Brush.verticalGradient(listOf(m.davanti.copy(alpha = 0f), m.davanti), sotto - 60, ALTA), Offset(0f, sotto - 60), Size(LARGA, ALTA - sotto + 60))
   }
-  drawPath(cima, m.schiuma, style = Stroke(5f, cap = StrokeCap.Round))
-  // La barca, un po' prima del bordo.
-  val dove = valori.lastIndex * 0.955f
-  val i = dove.toInt()
-  val t = dove - i
-  barca(m, Offset(LARGA * 0.955f, y(i, 1f) + (y(i + 1, 1f) - y(i, 1f)) * t * t * (3 - 2 * t)))
+  // Comincia dopo il menu, per non passare sulle sue scritte.
+  drawPath(cima, Brush.horizontalGradient(listOf(m.schiuma.copy(alpha = 0f), m.schiuma), 124f, 200f), style = Stroke(5f, cap = StrokeCap.Round))
+  barca(m, Offset((ADESSO + LARGA) / 2, sotto - alta * valori[ultimo]))
+}
+
+private const val STORIA = 1120f
+private const val ADESSO = 1190f
+
+/** Le pendenze di una curva che passa per i [punti] senza gradini e senza superarli (Fritsch-Butland). */
+internal fun pendenze(punti: List<Offset>): List<Float> {
+  val tratti = punti.zipWithNext { a, b -> (b.y - a.y) / (b.x - a.x) }
+  return List(punti.size) { i ->
+    val prima = tratti.getOrNull(i - 1) ?: 0f
+    val dopo = tratti.getOrNull(i) ?: 0f
+    if (prima * dopo <= 0f) 0f else 2 * prima * dopo / (prima + dopo)
+  }
 }
 
 private fun DrawScope.barca(m: Mare, dove: Offset) {

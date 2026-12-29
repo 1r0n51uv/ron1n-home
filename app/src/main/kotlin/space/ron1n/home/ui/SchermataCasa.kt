@@ -142,7 +142,7 @@ fun SchermataCasa(
   if (alternativa) {
     home(opzioni.home)
     val avviso = comandi.avviso ?: "Mi collego".takeIf { rete == Rete.IN_CORSO } ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA }
-    if (avviso != null) AvvisoHome(avviso)
+    if (avviso != null) AvvisoHome(avviso, opzioni.home)
   }
 
   Row(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(32.dp)) {

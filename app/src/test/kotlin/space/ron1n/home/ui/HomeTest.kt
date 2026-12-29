@@ -1,5 +1,6 @@
 package space.ron1n.home.ui
 
+import androidx.compose.ui.geometry.Offset
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -83,6 +84,15 @@ class HomeTest {
     assertEquals(0.05f, onde[0], 0.001f)
     assertTrue(onde(emptyList(), 0.0, adesso).all { it == 0.05f })
   }
+
+  @Test
+  fun `l'onda è piana sulle cime e segue la salita`() {
+    val punti = listOf(0f, 1f, 2f, 3f, 3f, 0f).mapIndexed { i, y -> Offset(i.toFloat(), y) }
+    assertEquals(listOf(0f, 1f, 1f, 0f, 0f, 0f), pendenze(punti))
+  }
+
+  @Test
+  fun `la data ha il mese minuscolo`() = assertEquals("Martedì 29 dicembre", alle(9).perEsteso())
 
   @Test
   fun `la giornata si chiude a mezzanotte`() {

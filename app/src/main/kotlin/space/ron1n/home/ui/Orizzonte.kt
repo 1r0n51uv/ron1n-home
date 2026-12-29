@@ -85,7 +85,8 @@ internal fun BoxScope.HomeOrizzonte(casa: Casa, comandi: Comandi, onStanza: (Str
   Column(Modifier.padding(start = DOPO_IL_MENU, top = 28.dp), Arrangement.spacedBy(8.dp)) {
     BasicText(oraAdesso(), style = numeri(148.sp).copy(letterSpacing = (-5).sp), maxLines = 1)
     BasicText(ora.perEsteso(), style = testo(26.sp, peso = FontWeight.SemiBold))
-    RigaMeteo(casa.meteo, Colori.testo, aggiunta = casa.riassunto())
+    if (casa.meteo != null) RigaMeteo(casa.meteo, Colori.testo)
+    BasicText(casa.riassunto(), style = testo(20.sp))
   }
   PilloleScene(casa, comandi, Modifier.align(Alignment.BottomStart).padding(start = DOPO_IL_MENU, bottom = 28.dp))
 }

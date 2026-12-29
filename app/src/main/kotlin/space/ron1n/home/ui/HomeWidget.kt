@@ -96,7 +96,7 @@ internal fun BoxScope.HomeMarea(casa: Casa, comandi: Comandi, oggi: Oggi?, racco
   // Al minuto e non a ogni nuovo valore: il disegno costa.
   val valori = remember(ora, raccolta.dati) { onde(raccolta.dati?.values.orEmpty(), totale, ora.toInstant()) }
   Dipinto(valori, mare) { marea(valori, mare) }
-  Column(Modifier.padding(start = DOPO_IL_MENU, top = 36.dp).toccabile(24.dp, "Consumi", onClick = onConsumi), Arrangement.spacedBy(2.dp)) {
+  Column(Modifier.padding(start = DOPO_IL_MENU - 20.dp, top = 26.dp).toccabile(24.dp, "Consumi", onClick = onConsumi).padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(2.dp)) {
     BasicText("Consumo adesso", style = testo(22.sp, Colori.tenue))
     BasicText(if (casa.consumi.isEmpty()) "Nessuna presa misura" else watt(totale), style = numeri(if (casa.consumi.isEmpty()) 40.sp else 120.sp).copy(letterSpacing = (-3).sp), maxLines = 1)
     val sotto = oggi?.let { "Oggi ${kWh(it.kWh)}" } ?: raccolta.problema
@@ -119,7 +119,7 @@ internal fun BoxScope.HomeMarea(casa: Casa, comandi: Comandi, oggi: Oggi?, racco
     val robot = casa.dispositivi.firstOrNull { it.tipo == Tipo.ROBOT }
     val prime = casa.consumi.sortedByDescending { it.watt ?: -1.0 }.take(if (robot == null) 4 else 3)
     for (c in prime) PresaInMare(c, totale, Modifier.weight(1f), onConsumi)
-    if (robot != null) Box(Modifier.weight(1.4f).clip(RoundedCornerShape(28.dp)).background(Colori.sopra)) { WidgetRobot(robot, comandi, Modifier.height(116.dp)) }
+    if (robot != null) WidgetRobot(robot, comandi, Modifier.weight(1.4f).height(116.dp), Colori.sopra)
   }
 }
 

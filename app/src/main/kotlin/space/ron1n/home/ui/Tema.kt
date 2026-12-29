@@ -162,7 +162,7 @@ val RON1N =
     luce = Color(0xFFFFC27A),
     kanji = true,
     cieli = CIELI_RON1N,
-    mare = Mare(Color(0xFF4A0D0F), Color(0xFFB0161A), Color(0xFFFF6A5C).copy(alpha = 0.32f), Color(0xFFF2F2F2), Color(0xFF0A0A0A)),
+    mare = Mare(Color(0xFF4A0D0F), Color(0xFFB0161A), Color(0xFFFF6A5C).copy(alpha = 0.32f), Color(0xFFF2F2F2), Color(0xFF8A6A60)),
   )
 
 /** Vetro, chiaro e scuro (HOME-012). */
@@ -265,7 +265,7 @@ object Colori {
   val stella = Color.White
 
   /** Il riquadro dell'ora nel Bentō, pieno come la lacca. */
-  val lacca get() = if (tema === RON1N) Color(0xFFC4161A) else tema.rosso
+  val lacca get() = if (tema === RON1N) Color(0xFFC4161A) else Color(0xFFC9372C)
   val suLacca = Color.White
   val linea get() = tema.testo.copy(alpha = 0.12f)
   val sopra get() = tema.sopra

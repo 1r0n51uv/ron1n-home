@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import space.ron1n.home.R
 import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Casa
@@ -45,7 +44,6 @@ import space.ron1n.home.casa.prossime
 import space.ron1n.home.casa.riepiloghi
 import space.ron1n.home.casa.scala
 
-private val DATA = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
 private val SOLO_ORA = DateTimeFormatter.ofPattern("HH")
 
 /** Un'icona in un tondo pieno. */
@@ -61,7 +59,7 @@ fun WidgetOra(modifier: Modifier = Modifier) {
   val adesso = adesso()
   Scheda(modifier) {
     BasicText(oraAdesso(), style = numeri(76.sp), maxLines = 1)
-    BasicText(adesso.format(DATA).replaceFirstChar { it.uppercase() }, style = testo(19.sp, Colori.tenue), maxLines = 1)
+    BasicText(adesso.perEsteso(), style = testo(19.sp, Colori.tenue), maxLines = 1)
   }
 }
 
@@ -75,7 +73,7 @@ fun WidgetMeteo(meteo: Meteo?, modifier: Modifier = Modifier) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) {
         BasicText(meteo.gradi?.let { "$it°" } ?: "", style = numeri(48.sp), maxLines = 1)
-        val estremi = if (meteo.minima != null && meteo.massima != null) "Min ${meteo.minima}° · Max ${meteo.massima}°" else null
+        val estremi = if (meteo.minima != null && meteo.massima != null) "Min\u00A0${meteo.minima}° · Max\u00A0${meteo.massima}°" else null
         BasicText(listOfNotNull(meteo.descrizione().ifEmpty { null }, estremi).joinToString(" · "), style = testo(15.sp, Colori.tenue), maxLines = 2)
       }
       Image(painterResource(icona(meteo)), null, Modifier.size(48.dp), colorFilter = ColorFilter.tint(Colori.meteo))

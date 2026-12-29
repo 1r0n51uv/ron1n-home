@@ -76,6 +76,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import space.ron1n.home.Home
 import space.ron1n.home.casa.Casa
@@ -98,7 +99,8 @@ internal val DOPO_IL_MENU = 164.dp
 
 private val DATA_ESTESA: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
 
-internal fun ZonedDateTime.perEsteso() = format(DATA_ESTESA).replaceFirstChar { it.uppercase() }
+/** "Martedì 29 dicembre": alcuni tablet mettono maiuscolo anche il mese. */
+internal fun ZonedDateTime.perEsteso() = format(DATA_ESTESA).lowercase(Locale.ITALIAN).replaceFirstChar { it.uppercase() }
 
 /** "9° · Poco nuvoloso", quello che si sa. */
 internal fun Meteo.inBreve() = listOfNotNull(gradi?.let { "$it°" }, descrizione().ifEmpty { null }).joinToString(" · ")
@@ -129,19 +131,20 @@ fun HomeAlternativa(
     }
     // Nel Bentō ha la sua casella; in Marea a destra c'è l'ora.
     if (installa != null && quale != Home.BENTO) {
-      val dove = if (quale == Home.MAREA) Alignment.TopCenter else Alignment.TopEnd
-      Box(Modifier.align(dove).padding(24.dp).clip(RoundedCornerShape(28.dp)).background(Colori.sopra)) { Pulsante("Aggiorna l'app", installa) }
+      val dove = if (quale == Home.MAREA) Modifier.align(Alignment.TopCenter).offset(x = 90.dp) else Modifier.align(Alignment.TopEnd)
+      Box(dove.padding(24.dp).clip(RoundedCornerShape(28.dp)).background(Colori.sopra)) { Pulsante("Aggiorna l'app", installa) }
     }
   }
 }
 
 /** Quello che nella pagina Casa sta nella testata: qui compare solo quando serve. */
 @Composable
-fun AvvisoHome(avviso: String) {
+fun AvvisoHome(avviso: String, home: Home) {
   Box(Modifier.fillMaxSize().padding(24.dp)) {
     BasicText(
       avviso,
-      Modifier.align(Alignment.TopCenter).vetro(28.dp, Colori.sopra).padding(horizontal = 28.dp, vertical = 16.dp),
+      // Lontano dall'ora, che non sta sempre nello stesso posto.
+      Modifier.align(if (home == Home.ENSO || home == Home.ORIZZONTE) Alignment.TopEnd else Alignment.TopCenter).vetro(28.dp, Colori.sopra).padding(horizontal = 28.dp, vertical = 16.dp),
       style = testo(20.sp, peso = FontWeight.SemiBold),
     )
   }
@@ -164,9 +167,15 @@ fun AnteprimaHome(home: Home, scelta: Boolean, modifier: Modifier, onClick: () -
         .border(if (scelta) 3.dp else 1.dp, if (scelta) Colori.testo else Colori.linea, forma)
         .clearAndSetSemantics {},
     ) {
+      // Una alla volta: tutte insieme fermerebbero la pagina mentre si apre.
+      var pronta by remember { mutableStateOf(false) }
+      LaunchedEffect(Unit) {
+        delay(ANTEPRIMA_MS * (home.ordinal + 1))
+        pronta = true
+      }
       val densita = LocalDensity.current
       // La stessa schermata con i dp più piccoli, così anche i testi rimpiccioliscono.
-      CompositionLocalProvider(LocalDensity provides Density(densita.density * (maxWidth / LARGA.dp), densita.fontScale)) { contenuto() }
+      CompositionLocalProvider(LocalDensity provides Density(densita.density * (maxWidth / LARGA.dp), densita.fontScale)) { if (pronta) contenuto() }
       // Il tocco sceglie la home, non comanda quello che c'è disegnato.
       Box(Modifier.matchParentSize().toccabile(20.dp, onClick = onClick))
     }
@@ -230,6 +239,7 @@ internal fun Dipinto(vararg chiavi: Any?, disegna: DrawScope.() -> Unit) {
   }
 }
 
+private const val ANTEPRIMA_MS = 120L
 private const val SFUMA_MS = 1500
 
 /** Numeri che sembrano a caso ma sono sempre gli stessi: il disegno non deve tremare a ogni minuto. */
@@ -296,8 +306,9 @@ private fun BoxScope.HomeEnso(casa: Casa, comandi: Comandi, onRegola: (Dispositi
     val accesi = casa.adesso()
     BasicText("Acceso adesso", style = titolo(22.sp))
     if (accesi.isEmpty()) BasicText("Tutto spento", style = testo(20.sp, Colori.tenue))
-    // Se non ci stanno tutti, l'ultima riga porta alle stanze.
-    for (d in accesi.take(if (accesi.size > 5) 4 else 5)) {
+    // Se non ci stanno tutti restano i problemi, e l'ultima riga porta alle stanze.
+    val primi = if (accesi.size > 5) accesi.sortedByDescending { it.problema }.take(4) else accesi
+    for (d in primi) {
       Row(
         Modifier.fillMaxWidth()
           .toccabile(24.dp, d.nome, onLungo = { onRegola(d) }.takeIf { d.regola != null && d.raggiungibile }) { comandi.tocca(d) }
