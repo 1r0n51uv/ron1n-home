@@ -74,7 +74,7 @@ fun WidgetMeteo(meteo: Meteo?, modifier: Modifier = Modifier) {
       Column(Modifier.weight(1f)) {
         BasicText(meteo.gradi?.let { "$it°" } ?: "", style = numeri(48.sp), maxLines = 1)
         val estremi = if (meteo.minima != null && meteo.massima != null) "Min\u00A0${meteo.minima}° · Max\u00A0${meteo.massima}°" else null
-        BasicText(listOfNotNull(meteo.descrizione().ifEmpty { null }, estremi).joinToString(" · "), style = testo(15.sp, Colori.tenue), maxLines = 2)
+        BasicText(listOfNotNull(meteo.descrizione().ifEmpty { null }, estremi).joinToString("\n"), style = testo(15.sp, Colori.tenue), maxLines = 2)
       }
       Image(painterResource(icona(meteo)), null, Modifier.size(48.dp), colorFilter = ColorFilter.tint(Colori.meteo))
     }
