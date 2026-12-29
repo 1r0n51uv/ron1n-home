@@ -114,35 +114,22 @@ Da approvare. Come Vetro chiaro, su sfondo scuro.
 
 [Sorgente SVG](vetro-scuro/5-griglia-widget.svg)
 
-## Home alternative
+## Bentō
 
-Si scelgono in Opzioni e prendono il posto della pagina Casa, in ogni tema. Fa
-fede il codice: `ui/Home.kt`, `ui/Orizzonte.kt`, `ui/Scenari.kt` e
-`ui/HomeWidget.kt`.
+La home, dalla 0.9.0: carte da spostare e ridimensionare. In una casella ognuna
+mostra l'essenziale, allargandola compaiono i dettagli: l'ora diventa anche
+meteo e riassunto, i consumi aggiungono le ore di oggi e il peso di ogni presa,
+una luce il cursore e i colori. Fa fede il codice: `ui/PaginaBento.kt` e
+`ui/CarteBento.kt`.
 
-### Ensō
+## Salvaschermo
 
-Il cerchio a pennello si chiude da mezzanotte a mezzanotte.
+Dopo 2 minuti senza tocchi: tredici paesaggi animati, uno al minuto. Colori,
+sole e luna seguono alba e tramonto veri, pioggia e neve il meteo, e le finestre
+accese sono le stanze. In ognuno succede qualcosa: passa un treno, salta una
+balena, due ronin si sfidano nell'erba alta. Fa fede il codice: `ui/Palco.kt` è
+il motore, `ui/PaesaggiNatura.kt` e `ui/PaesaggiAbitati.kt` i disegni.
 
-![Home Ensō](home-alternative/enso.webp)
+![Il salvaschermo di giorno, tema ron1n](salvaschermo/giorno-ron1n.webp)
 
-### Orizzonte
-
-Cinque scenari, uno al minuto tra quelli adatti all'ora: monte, mare, bambù,
-città e pagoda. Sole, luna e colori seguono alba e tramonto veri; le finestre
-sono le stanze.
-
-![Orizzonte in ron1n: alba, giorno, tramonto e notte](home-alternative/orizzonte-ron1n.webp)
-
-![Orizzonte in Vetro chiaro e scuro](home-alternative/orizzonte-vetro.webp)
-
-### Marea
-
-L'onda è il consumo delle ultime 24 ore, la barca è adesso. Sopra stanno ora,
-meteo e scene, in basso le prese che consumano di più e il robot.
-
-![Il mare di Marea](home-alternative/marea.webp)
-
-### Bentō
-
-Caselle con ora, meteo, scene, consumi, dispositivi e gli altri widget.
+![Il salvaschermo di notte, tema Vetro](salvaschermo/notte-vetro.webp)

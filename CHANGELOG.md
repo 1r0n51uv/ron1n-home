@@ -2,6 +2,10 @@
 
 ## 2026-12-29
 
+- Bentō come home, con carte da spostare e ridimensionare che più sono grandi e
+  più mostrano, e salvaschermo con tredici paesaggi animati. Tolte la pagina
+  Widget e le home Ensō e Marea
+  ([#9](https://github.com/1r0n51uv/ron1n-home/pull/9))
 - Quattro home alternative da scegliere in Opzioni (Ensō, Orizzonte con uno
   scenario al minuto, Marea con i consumi e Bentō con i widget), PIN che si può
   disattivare e robot che nei buchi brevi tiene l'ultimo stato con l'ora

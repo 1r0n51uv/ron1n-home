@@ -17,6 +17,9 @@ dell'interfaccia in italiano.
   per provare le schermate senza accesso e senza comandare niente.
 - Temi e bozzetti in `docs/bozzetti`. Colori e caratteri solo dai token in
   `ui/Tema.kt`; il rosso è un segnale, per l'azione principale e i problemi.
+- Il salvaschermo (`ui/Palco.kt`) disegna a ogni fotogramma solo ciò che si
+  muove: le parti ferme stanno in `fondo` e `davanti`, quelle rigide nelle
+  `sagome`. Un paesaggio nuovo va in `PAESAGGI` e si misura sul tablet.
 - Testi brevi e calmi, niente punti esclamativi né emoji. Separatore `·`.
 - La sfocatura di Android vuole la versione 12: qui non c'è. Dietro il PIN
   c'è `Sfocata` (`ui/Sfocata.kt`), che sfoca una copia al secondo.
