@@ -5,7 +5,7 @@
 - Cosa va in onda sulla TV, con copertina, tempo e comandi: pausa, 10 secondi
   indietro o avanti e volume. I titoli di "Continua a guardare" ripartono sulla TV
   con un tocco, anche se è spenta
-  ([#PR](https://github.com/1r0n51uv/ron1n-home/pull/PR))
+  ([#11](https://github.com/1r0n51uv/ron1n-home/pull/11))
 - Bentō come home, con carte da spostare e ridimensionare che più sono grandi e
   più mostrano, e salvaschermo con tredici paesaggi animati. Tolte la pagina
   Widget e le home Ensō e Marea. Una TV spenta da tanto si accende con uno
