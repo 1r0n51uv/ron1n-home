@@ -138,7 +138,11 @@ enum class Funzione(val bit: Int) {
   RIPRENDI(16384),
 }
 
-/** La PlayStation, dall'integrazione PlayStation Network: si guarda, non si comanda. */
+/**
+ * La PlayStation: si guarda, non si comanda. Il gioco lo dice la console stessa
+ * (INFRA-020 nel repo `ron1n`) o, se tace, PlayStation Network, che dà anche
+ * livello e trofei.
+ */
 data class Console(
   val nome: String,
   val stato: String,
@@ -250,7 +254,9 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
     // Gli interruttori del robot avviano la base (lavaggio, svuotamento): non
     // sono prese, e un tocco per sbaglio li farebbe partire.
     val baseRobot = e.testo("pl") in INTEGRAZIONI_ROBOT && id.startsWith("switch.")
-    if ("ec" in e || "hb" in e || baseRobot) nascoste += id
+    // I consumi della PS5 li misura lei: non sono una presa, e si conterebbero due volte.
+    val ps5 = e.testo("pl") == "mqtt" && id.substringAfter('.').startsWith("ps5_")
+    if ("ec" in e || "hb" in e || baseRobot || ps5) nascoste += id
     nomi[e.testo("ai") ?: aree[e.testo("di")]]?.let { stanze[id] = it }
   }
   // Anche gli amici aggiunti hanno livello e trofei: solo l'account ha l'abbonamento.
@@ -313,7 +319,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
         else televisore(id, nome(id, e), e, entita[IN_ONDA].takeIf { tv == 1 }, registro.apparecchi[id]?.let { registro.telecomandi[it] })
       }
       .sortedWith(compareBy({ !it.suona }, { it.nome })),
-    console(visibili, registro),
+    console(entita, registro),
     consolePc(entita),
     ron1nos(entita),
     consumi,
@@ -420,7 +426,36 @@ fun Ron1nos.scaricamenti(): String? =
     else -> listOfNotNull("$download", velocita?.let { "%.1f MB/s".format(Locale.ITALIAN, it / 1_000_000) }).joinToString(" · ")
   }
 
+/** Quello che la PS5 dice di sé: [codice] è quello del gioco in corso, null se non ce n'è. */
+private data class Ps5(val titolo: String?, val codice: String?, val copertina: String?)
+
+/** Null se la console non parla: spenta, a riposo o senza i suoi programmi. */
+private fun ps5(entita: Map<String, Entita>): Ps5? {
+  // Senza chi legge i valori direbbe sempre che non gira niente.
+  if (entita["binary_sensor.ps5_ps5_exporter"]?.stato != "on") return null
+  fun stato(id: String) = entita[id]?.stato?.takeIf { it !in ASSENTI }
+  val codice = stato("sensor.ps5_game_title_id") ?: return Ps5(null, null, null)
+  // La copertina arriva un attimo dopo: finché è di un altro gioco non vale.
+  val copertina = entita["sensor.ps5_copertina"]?.takeIf { it.stato == codice }?.attributi?.get("immagine")?.testo()
+  // Di un gioco che non conosce la console dà il codice anche come titolo.
+  return Ps5(stato("sensor.ps5_game")?.takeIf { it != codice }, codice, copertina?.ifEmpty { null })
+}
+
 private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
+  val rete = dallaRete(entita, registro)
+  val ps5 = ps5(entita) ?: return rete
+  val base = rete ?: Console("PlayStation 5", "on", null, null, null, null, emptyList())
+  if (ps5.codice == null) return base.copy(stato = "on", gioco = null, copertina = null)
+  val gioco = ps5.titolo ?: base.gioco ?: ps5.codice
+  return base.copy(
+    stato = "playing",
+    gioco = gioco,
+    copertina = ps5.copertina?.di("console · $gioco") ?: base.copertina?.takeIf { base.gioco == gioco },
+  )
+}
+
+/** La console secondo PlayStation Network. */
+private fun dallaRete(entita: Map<String, Entita>, registro: Registro): Console? {
   // Se ce n'è più di una, quella su cui si sta giocando.
   val e = registro.console.mapNotNull { entita[it] }.maxByOrNull { it.stato == "playing" } ?: return null
   fun sensore(nome: String) = entita[registro.account[nome]]?.stato?.takeIf { it !in ASSENTI }
