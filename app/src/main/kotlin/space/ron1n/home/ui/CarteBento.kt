@@ -134,7 +134,7 @@ private fun Essenziale(
     Column(m) {
       val stile = if (numerica) numeri(if (p.larga == 1 && p.alta == 1) 19.sp else 24.sp) else testo(if (p.larga == 1) 16.sp else 18.sp, peso = FontWeight.SemiBold)
       BasicText(evidenza, style = stile, maxLines = if (p.alta > 1) 3 else 1, overflow = TextOverflow.Ellipsis)
-      if (sotto != null) BasicText(sotto, style = testo(if (p.larga == 1) 14.sp else 15.sp, Colori.tenue), maxLines = if (p.alta > 1) 3 else 1, overflow = TextOverflow.Ellipsis)
+      if (sotto != null) BasicText(sotto, style = testo(if (p.larga == 1) 14.sp else 15.sp, Colori.tenue), maxLines = if (p.alta > 1) 3 else if (p.larga == 1) 2 else 1, overflow = TextOverflow.Ellipsis)
     }
   }
   if (p.alta == 1) {
@@ -187,7 +187,7 @@ private fun CartaOra(p: Posto, casa: Casa, modifier: Modifier) {
       }
       else -> {
         val grande = p.larga > 2
-        cifre(oraAdesso(), if (grande && p.alta > 2) 148 else if (grande) 92 else 84)
+        cifre(oraAdesso(), if (grande && p.alta > 3) 148 else if (grande && p.alta > 2) 116 else if (grande) 92 else 84)
         riga(ora.perEsteso(), if (grande) 24 else 20)
         if (p.alta > 2) {
           riga(casa.riassunto(), if (grande) 19 else 16)
@@ -228,7 +228,7 @@ private fun CartaScene(p: Posto, d: DatiBento, modifier: Modifier) {
       }
     p.larga == 1 ->
       Column(modifier.vetro(28.dp).fillMaxSize().padding(vertical = 12.dp), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
-        for (s in scene.take(p.alta * 3 / 2)) Bottone(s, 56)
+        for (s in scene.take(p.alta * 3 / 2)) Bottone(s, 48)
       }
     else -> WidgetScene(scene, avvia, { d.comandi.inCorso(it.id) }, modifier, scorre = true, perRiga = p.larga * 3 / 2)
   }
@@ -259,7 +259,7 @@ private fun CartaAccesi(p: Posto, d: DatiBento, modifier: Modifier) {
   }
   Scheda(modifier, scorre = true) {
     Titolo("Acceso adesso", "Tutto spento".takeIf { accesi.isEmpty() })
-    Griglia(accesi, p.larga) { RiquadroDispositivo(it, d.comandi, null, Modifier.weight(1f).height(92.dp)) }
+    Griglia(accesi, (p.larga + 1) / 2) { RiquadroDispositivo(it, d.comandi, null, Modifier.weight(1f).height(92.dp)) }
   }
 }
 
@@ -306,7 +306,7 @@ private fun CartaRobot(p: Posto, r: Dispositivo, comandi: Comandi, modifier: Mod
   when {
     p.larga == 1 -> {
       val tinte = if (r.raggiungibile) Colori.tondoSuVetro(Tipo.ROBOT) else Colori.rosso to Colori.suRosso
-      Essenziale(p, icona(r), r.nome, r.copy(stanza = null).descrizione(), modifier, tinte = tinte, onClick = { comandi.tocca(r) })
+      Essenziale(p, icona(r), r.nome, r.copy(stanza = null, percento = r.percento.takeIf { p.alta > 1 }).descrizione(), modifier, tinte = tinte, onClick = { comandi.tocca(r) })
     }
     else -> WidgetRobot(r, comandi, modifier, disteso = p.alta > 1)
   }
@@ -353,7 +353,7 @@ private fun CartaConsumi(p: Posto, d: DatiBento, modifier: Modifier) {
       if (largo) Column(Modifier.weight(1f)) { prese(p.alta * 5 / 2 - 3) }
     }
     if (!largo && p.alta > 3) prese(p.alta - 2)
-    else if (!largo && p.alta > 2) BasicText(consumi.take(3).joinToString(" · ") { "${it.nome} ${it.watt?.let(::watt) ?: "non risponde"}" }, style = testo(15.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    else if (!largo && p.alta > 2) BasicText(consumi.take(p.larga).joinToString(" · ") { "${it.nome} ${it.watt?.let(::watt) ?: "non risponde"}" }, style = testo(15.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
 }
 
@@ -362,7 +362,7 @@ private fun CartaAutomazioni(p: Posto, d: DatiBento, modifier: Modifier) {
   val tutte = d.casa.automazioni
   if (p.alta > 1 && p.larga > 1) return WidgetAutomazioni(tutte, d.casa.sole, d.comandi, modifier, scorre = true)
   val attive = tutte.count { it.attiva }
-  Essenziale(p, R.drawable.ic_automazioni, if (p.larga == 1) "$attive su ${tutte.size}" else "Automazioni", if (p.larga == 1) "Attive" else "$attive attive su ${tutte.size}", modifier, onClick = d.onAutomazioni)
+  Essenziale(p, R.drawable.ic_automazioni, if (p.larga == 1) "$attive su ${tutte.size}" else "Automazioni", if (p.larga == 1) "Attive" else "$attive ${if (attive == 1) "attiva" else "attive"} su ${tutte.size}", modifier, onClick = d.onAutomazioni)
 }
 
 private fun latoCopertina(p: Posto) = if (p.alta > 2) minOf(p.alta * 108 - 170, 220).dp else 72.dp

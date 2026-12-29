@@ -33,6 +33,9 @@ private const val AVVISO_MS = 5000L
 // La TV viene interrogata ogni 10 secondi circa, e per accendersi ci mette.
 private const val ATTESA_MS = 25_000L
 
+// Una TV che dorme prima torna in rete e poi Home Assistant se ne accorge.
+private const val RISVEGLIO_MS = 90_000L
+
 /** Chiama un servizio di Home Assistant: dominio, servizio, entità e dati. */
 typealias Chiama = suspend (String, String, String, JsonObject?) -> Unit
 
@@ -82,19 +85,21 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
   fun sospendi(a: Automazione) = manda(a.nome, a.id, "automation", if (a.attiva) "turn_off" else "turn_on")
 
   private fun esegui(d: Dispositivo) {
+    if (d.dorme && d.risveglio != null) return comanda(d, "script", "turn_on", d.risveglio, RISVEGLIO_MS)
     val (dominio, servizio) = d.comando()
     comanda(d, dominio, servizio)
   }
 
-  /** Un comando che cambia lo stato del dispositivo: aspetta la conferma. */
-  fun comanda(d: Dispositivo, dominio: String, servizio: String) {
-    if (!d.raggiungibile) avviso = if (d.dorme) "${d.nome}: spenta da tanto, accendila dal telecomando" else "${d.nome}: non raggiungibile"
-    if (!d.raggiungibile || d.id in attese) return
+  /** Un comando che cambia lo stato del dispositivo: aspetta la conferma. [id] è un'altra entità solo per il risveglio. */
+  fun comanda(d: Dispositivo, dominio: String, servizio: String, id: String = d.id, attesa: Long = ATTESA_MS) {
+    val puo = d.raggiungibile || id != d.id
+    if (!puo) avviso = if (d.dorme) "${d.nome}: spenta da tanto, accendila dal telecomando" else "${d.nome}: non raggiungibile"
+    if (!puo || d.id in attese) return
     attese[d.id] = d
     ambito.launch {
       try {
-        chiama(dominio, servizio, d.id, null)
-        withTimeoutOrNull(ATTESA_MS) { snapshotFlow { d.id in attese }.first { !it } }
+        chiama(dominio, servizio, id, null)
+        withTimeoutOrNull(attesa) { snapshotFlow { d.id in attese }.first { !it } }
           ?: run { avviso = "${d.nome}: non ha ancora risposto" }
       } catch (e: ErroreCasa) {
         avviso = "${d.nome}: ${e.message}"

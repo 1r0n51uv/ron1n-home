@@ -85,7 +85,8 @@ fun PaginaBento(
     val passo = with(LocalDensity.current) { Offset((colonna + SPAZIO).toPx(), (RIGA + SPAZIO).toPx()) }
     // Come resterebbe lasciando adesso: gli altri si spostano mentre si trascina.
     val anteprima = trascinato?.let { posti.muovi(it, passo) } ?: posti
-    val righe = maxOf(anteprima.righe, posti.righe) + if (modifica) 1 else 0
+    // In modifica due righe in più: una per spostarci le carte, una che resta sotto la barra.
+    val righe = maxOf(anteprima.righe, posti.righe) + if (modifica) 2 else 0
 
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
       Box(Modifier.fillMaxWidth().height((RIGA + SPAZIO) * righe)) {

@@ -151,7 +151,11 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
   val pin = remember { ArchivioPin(preferenze) }
   var schermata by remember { mutableStateOf(Schermata.BLOCCATA) }
   var scopo by remember { mutableStateOf(Scopo.SBLOCCA) }
-  val blocca = { schermata = Schermata.BLOCCATA }
+  var bloccataAlle by remember { mutableLongStateOf(0L) }
+  val blocca = {
+    bloccataAlle = SystemClock.elapsedRealtime()
+    schermata = Schermata.BLOCCATA
+  }
 
   var accesso by remember { mutableStateOf(preferenze.accesso) }
   fun cambiaAccesso(nuovo: Accesso?) {
@@ -241,7 +245,8 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
     blocca()
   }
   // Senza PIN basta un tocco qualsiasi; di notte, con lo schermo abbassato, quel tocco accende e basta.
-  LaunchedEffect(ultimoTocco) { if (!opzioni.pin && schermata == Schermata.BLOCCATA) schermata = Schermata.CASA }
+  // Il tocco che ha bloccato, per esempio su "Mostra ora", non conta.
+  LaunchedEffect(ultimoTocco) { if (!opzioni.pin && ultimoTocco > bloccataAlle && schermata == Schermata.BLOCCATA) schermata = Schermata.CASA }
   BackHandler { blocca() }
 
   // Anche se un comando partisse per altre vie, per esempio da una tastiera, senza PIN non arriva.
