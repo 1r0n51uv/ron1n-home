@@ -14,12 +14,14 @@ import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.GIORNI
 import space.ron1n.home.casa.Giorno
+import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.Meteo
 import space.ron1n.home.casa.Previsione
 import space.ron1n.home.casa.Punto
 import space.ron1n.home.casa.Regola
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Storico
+import space.ron1n.home.casa.Tempo
 import space.ron1n.home.casa.Tipo
 
 /** Il pannello con una casa inventata: i comandi cambiano solo lei. */
@@ -32,6 +34,15 @@ class Dimostrazione : MainActivity() {
       delay(1200)
       casa.update { c ->
         c.copy(
+          lettori =
+            c.lettori.map { l ->
+              when {
+                l.id != id -> l
+                servizio == "media_pause" -> l.copy(stato = "paused", tempo = l.tempo?.run { copy(secondi = a(Instant.now(), true)) })
+                servizio == "media_play" -> l.copy(stato = "playing", tempo = l.tempo?.copy(visto = Instant.now()))
+                else -> l
+              }
+            },
           dispositivi =
             c.dispositivi.map { d ->
               when {
@@ -67,6 +78,10 @@ private val CASA =
         Dispositivo("light.letto", "Luce letto", "Camera", Tipo.LUCE, "off"),
         Dispositivo("switch.stufetta", "Stufetta", "Bagno", Tipo.PRESA, "unavailable"),
         Dispositivo("vacuum.robot", "Robot", "Corridoio", Tipo.ROBOT, "docked", 100),
+      ),
+    lettori =
+      listOf(
+        Lettore("media_player.tv", "TV", "playing", "Serie di prova", "S1 E2", null, null, 16385, "remote.tv", Tempo(1520, 3100, Instant.now()))
       ),
     console = Console("PlayStation", "off", null, null, 212, 40, listOf(3, 21, 88, 340)),
     consumi =

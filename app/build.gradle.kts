@@ -31,8 +31,8 @@ android {
     applicationId = "space.ron1n.home"
     minSdk = 26
     targetSdk = 36
-    versionCode = 11
-    versionName = "0.9.0"
+    versionCode = 12
+    versionName = "0.10.0"
     buildConfigField("String", "NUVIO_URL", "\"${locali.getProperty("NUVIO_URL", "")}\"")
     buildConfigField("String", "NUVIO_CHIAVE", "\"${locali.getProperty("NUVIO_CHIAVE", "")}\"")
   }

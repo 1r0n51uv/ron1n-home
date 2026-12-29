@@ -17,16 +17,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.ErroreCasa
+import space.ron1n.home.casa.Lettore
+import space.ron1n.home.casa.RIPRODUCI
 import space.ron1n.home.casa.Scena
+import space.ron1n.home.casa.Tasto
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.coinvolti
 import space.ron1n.home.casa.comando
 import space.ron1n.home.casa.haRisposto
 import space.ron1n.home.casa.problema
+import space.ron1n.home.nuvio.Titolo
 
 private const val AVVISO_MS = 5000L
 
@@ -107,6 +114,29 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
         attese -= d.id
       }
     }
+  }
+
+  /** Un tasto del telecomando della TV. */
+  fun premi(l: Lettore, tasto: Tasto) {
+    if (l.telecomando != null) manda(l.nome, l.telecomando, "remote", "send_command", buildJsonObject { put("command", tasto.comando) })
+  }
+
+  /** Riprende un titolo sulla [tv] (HOME-018). Lo script intanto la accende, se serve: non si aspetta che finisca. */
+  fun riproduci(t: Titolo, tv: String) {
+    if (RIPRODUCI in inCorso) return
+    avviso = "${t.nome}: si apre sulla TV"
+    manda(
+      t.nome,
+      RIPRODUCI,
+      "script",
+      "turn_on",
+      buildJsonObject {
+        putJsonObject("variables") {
+          put("tv", tv)
+          put("titolo", t.id)
+        }
+      },
+    )
   }
 
   /** Un comando che finisce quando Home Assistant lo ha eseguito. */
