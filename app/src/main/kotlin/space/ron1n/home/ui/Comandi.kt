@@ -24,7 +24,13 @@ import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.ErroreCasa
+import space.ron1n.home.casa.GiocoPs5
 import space.ron1n.home.casa.Lettore
+import space.ron1n.home.casa.LucePs5
+import space.ron1n.home.casa.PS5_AVVIA
+import space.ron1n.home.casa.PS5_GIOCO
+import space.ron1n.home.casa.PS5_LUCE
+import space.ron1n.home.casa.PS5_RIPOSO
 import space.ron1n.home.casa.RIPRODUCI
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Tasto
@@ -139,13 +145,37 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
     )
   }
 
+  /** Prima si sceglie il gioco, poi si preme "avvia": la console li vuole in quest'ordine. */
+  fun avviaGioco(g: GiocoPs5) {
+    if (PS5_AVVIA in inCorso) return
+    avviso = "${g.nome}: si apre sulla PlayStation"
+    esegui(g.nome, PS5_AVVIA) {
+      chiama("select", "select_option", PS5_GIOCO, opzione(g.opzione))
+      chiama("button", "press", PS5_AVVIA, null)
+    }
+  }
+
+  fun cambiaLuce(l: LucePs5) = manda("Luce della PlayStation", PS5_LUCE, "select", "select_option", opzione(l.opzione))
+
+  /** Se si sta chiedendo conferma prima di mettere a riposo la PlayStation, che da qui non si risveglia. */
+  var riposoDaConfermare by mutableStateOf(false)
+
+  fun riposo() {
+    riposoDaConfermare = false
+    manda("PlayStation", PS5_RIPOSO, "button", "press")
+  }
+
+  private fun opzione(voce: String) = buildJsonObject { put("option", voce) }
+
   /** Un comando che finisce quando Home Assistant lo ha eseguito. */
-  fun manda(nome: String, id: String, dominio: String, servizio: String, dati: JsonObject? = null) {
+  fun manda(nome: String, id: String, dominio: String, servizio: String, dati: JsonObject? = null) = esegui(nome, id) { chiama(dominio, servizio, id, dati) }
+
+  private fun esegui(nome: String, id: String, comando: suspend () -> Unit) {
     if (id in inCorso) return
     inCorso += id
     ambito.launch {
       try {
-        chiama(dominio, servizio, id, dati)
+        comando()
       } catch (e: ErroreCasa) {
         avviso = "$nome: ${e.message}"
       } finally {

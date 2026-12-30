@@ -114,7 +114,7 @@ fun ComandiLuce(luce: Dispositivo, stato: String, problema: Boolean, onInterrutt
 }
 
 @Composable
-private fun Campione(colore: Color, nome: String, scelto: Boolean, onClick: () -> Unit) {
+internal fun Campione(colore: Color, nome: String, scelto: Boolean, segno: String? = null, onClick: () -> Unit) {
   Box(
     Modifier.toccabile(36.dp, nome, onClick = onClick)
       .size(64.dp)
@@ -125,8 +125,11 @@ private fun Campione(colore: Color, nome: String, scelto: Boolean, onClick: () -
       .semantics {
         contentDescription = nome
         selected = scelto
-      }
-  )
+      },
+    Alignment.Center,
+  ) {
+    if (segno != null) BasicText(segno, style = testo(18.sp, peso = FontWeight.SemiBold))
+  }
 }
 
 @Composable

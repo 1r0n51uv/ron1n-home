@@ -303,7 +303,8 @@ class HomeAssistant(private val accesso: Accesso, private var ricordo: Casa = Ca
                 meteo += seguiMeteo(fonte)
               }
               val nuova = casa(stati.value, registro.value).trattieni(visti, Instant.now()).ricordando(ricordo)
-              val daRicordare = Casa(console = nuova.console ?: ricordo.console, pc = nuova.pc, ultimoVisto = nuova.ultimoVisto)
+              // Senza le misure della PS5: cambiano ogni 10 secondi, e si riscriverebbe tutto ogni volta.
+              val daRicordare = Casa(console = (nuova.console ?: ricordo.console)?.copy(ps5 = null), pc = nuova.pc, ultimoVisto = nuova.ultimoVisto)
               if (daRicordare != ricordo) {
                 ricordo = daRicordare
                 ricorda(daRicordare)

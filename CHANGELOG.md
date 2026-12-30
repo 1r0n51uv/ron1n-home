@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-30
+
+- Versione 0.13.0. "In riproduzione" e "Continua a guardare" sono una carta sola:
+  in alto quello che va, con i comandi, e sotto gli altri titoli, fino a sei. La
+  PlayStation mostra da quanto si gioca, temperatura, consumo, fotogrammi, ventola,
+  spazio libero e ultimo trofeo, e dal pannello si avvia un gioco, si cambia la luce
+  e si mette a riposo ([#17](https://github.com/1r0n51uv/ron1n-home/pull/17))
+
 ## 2026-12-29
 
 - Versione 0.12.1, con il gioco della PS5 letto dalla console

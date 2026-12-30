@@ -80,6 +80,7 @@ class Finta(
   val casa: StateFlow<Casa>,
   val storico: suspend (List<Consumo>) -> Map<String, Storico>,
   val immagine: suspend (String) -> ByteArray?,
+  val nuvio: StatoNuvio? = null,
   val chiama: Chiama,
 )
 
@@ -218,7 +219,7 @@ private fun Pannello(preferenze: SharedPreferences, opzioni: Impostazioni, ultim
         }
       }
   }
-  val statoNuvio = nuvio?.stato?.collectAsState()?.value
+  val statoNuvio = finta?.nuvio ?: nuvio?.stato?.collectAsState()?.value
   val immagine: suspend (String) -> ByteArray? = { percorso -> finta?.immagine?.invoke(percorso) ?: ha?.let { immagini.leggi(percorso, it::immagine) } }
 
   // Subito, non quando si guarda la carta: a dispositivo spento il suo indirizzo potrebbe non valere più.

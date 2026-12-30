@@ -22,23 +22,29 @@ import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.GIORNI
 import space.ron1n.home.casa.Giorno
+import space.ron1n.home.casa.GiocoPs5
 import space.ron1n.home.casa.Lettore
+import space.ron1n.home.casa.LucePs5
 import space.ron1n.home.casa.Meteo
 import space.ron1n.home.casa.Previsione
+import space.ron1n.home.casa.Ps5
 import space.ron1n.home.casa.Punto
 import space.ron1n.home.casa.Regola
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.Tempo
 import space.ron1n.home.casa.Tipo
+import space.ron1n.home.casa.Trofeo
 import space.ron1n.home.casa.UltimoGioco
+import space.ron1n.home.nuvio.StatoNuvio
+import space.ron1n.home.nuvio.Titolo
 
 /** Il pannello con una casa inventata: i comandi cambiano solo lei. */
 class Dimostrazione : MainActivity() {
   private val casa = MutableStateFlow(CASA)
 
   override val finta =
-    Finta(casa, ::storico, ::locandina) { _, servizio, id, _ ->
+    Finta(casa, ::storico, ::locandina, StatoNuvio.Collegato(TITOLI)) { _, servizio, id, _ ->
       // Il tempo che ci mette un dispositivo vero a rispondere.
       delay(1200)
       casa.update { c ->
@@ -86,6 +92,14 @@ private fun storico(prese: List<Consumo>): Map<String, Storico> {
   }
 }
 
+private val TITOLI =
+  listOf(
+    Titolo("tt0000001", "Serie di prova", "S1 E2 · mancano 26 min", "serie", 49),
+    Titolo("tt0000002", "Film inventato", "mancano 1 h 12 min", "film", 35),
+    Titolo("tt0000003", "Altra serie", "S3 E1 · mancano 8 min", "altra", 80),
+    Titolo("tt0000004", "Documentario", "mancano 40 min", "documentario", 20),
+  )
+
 private val CASA =
   Casa(
     scene = listOf("Esco", "Rientro", "Notte").map { Scena("scene.${it.lowercase()}", it, listOf("light.divano")) },
@@ -104,7 +118,29 @@ private val CASA =
       listOf(
         Lettore("media_player.tv", "TV", "playing", "Serie di prova", "S1 E2", "serie", null, 16385, "remote.tv", Tempo(1520, 3100, Instant.now()))
       ),
-    console = Console("PlayStation", "off", null, null, 212, 40, listOf(3, 21, 88, 340), UltimoGioco("Gioco di prova", "gioco")),
+    console =
+      Console(
+        "PlayStation",
+        "on",
+        null,
+        null,
+        212,
+        40,
+        listOf(3, 21, 88, 340),
+        UltimoGioco("Gioco di prova", "gioco"),
+        Ps5(
+          gradi = 58,
+          ventola = 32,
+          watt = 74,
+          libero = 412,
+          trofeo = Trofeo("Primo passo", "argento"),
+          giochi = listOf("Gioco di prova", "Corsa inventata", "Avventura finta").map { GiocoPs5(it, it) },
+          luci = LucePs5.entries,
+          luce = LucePs5.BLU,
+          riposo = true,
+        ),
+      ),
+    riproduceSu = "media_player.tv",
     consumi =
       listOf(
         Consumo("Scrivania", "Studio", "sensor.scrivania", null, 82.0),

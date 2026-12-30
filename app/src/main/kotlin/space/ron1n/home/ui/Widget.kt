@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,8 +56,8 @@ import space.ron1n.home.casa.Tasto
 import space.ron1n.home.casa.Tempo
 import space.ron1n.home.casa.Tipo
 import space.ron1n.home.casa.UltimoVisto
-import space.ron1n.home.casa.dati
 import space.ron1n.home.casa.descrizione
+import space.ron1n.home.casa.misure
 import space.ron1n.home.casa.nomeImmagine
 import space.ron1n.home.casa.ore
 import space.ron1n.home.casa.orologio
@@ -113,14 +114,20 @@ fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modif
 /** Cosa sta suonando o andando in onda, con i comandi che la fonte capisce (HOME-015). */
 @Composable
 fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, lato: Dp = 72.dp) {
+  Scheda(modifier, sfondo = sfondoDi(lettore.copertina, immagine)) { InRiproduzione(lettore, comandi, immagine, lato) }
+}
+
+/** Titolo, tempo e comandi, dentro una scheda. */
+@Composable
+fun InRiproduzione(lettore: Lettore, comandi: Comandi, immagine: suspend (String) -> ByteArray?, lato: Dp) {
   fun manda(servizio: String, dati: JsonObject? = null) =
     comandi.manda(lettore.nome, lettore.id, "media_player", servizio, dati)
 
-  Scheda(modifier, sfondo = sfondoDi(lettore.copertina, immagine)) {
+  Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     Riproduzione(lettore.nome, lettore.titolo.orEmpty(), lettore.sotto, lettore.copertina, immagine, lato)
     lettore.tempo?.let { TempoVideo(it, lettore.suona) }
     val puoPausa = lettore.sa(Funzione.PAUSA) || lettore.sa(Funzione.RIPRENDI)
-    if (lettore.telecomando != null) return@Scheda ComandiTv(lettore, comandi, puoPausa) { manda(it) }
+    if (lettore.telecomando != null) return@Column ComandiTv(lettore, comandi, puoPausa) { manda(it) }
     if (puoPausa || lettore.sa(Funzione.AVANTI) || lettore.sa(Funzione.VOLUME)) {
       Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         val volume = lettore.volume?.takeIf { lettore.sa(Funzione.VOLUME) }
@@ -149,11 +156,10 @@ fun WidgetLettore(lettore: Lettore, comandi: Comandi, immagine: suspend (String)
 
 /** L'ultima cosa vista, con tutto spento: solo da guardare. */
 @Composable
-fun WidgetUltimo(ultimo: UltimoVisto, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, lato: Dp = 72.dp) {
-  Scheda(modifier, sfondo = sfondoDi(ultimo.copertina, immagine)) {
+fun UltimaRiproduzione(ultimo: UltimoVisto, immagine: suspend (String) -> ByteArray?, lato: Dp) =
+  Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     Riproduzione("${ultimo.nome} · Ultima riproduzione", ultimo.titolo, ultimo.sotto, ultimo.copertina, immagine, lato)
   }
-}
 
 /** Copertina, fonte e titolo: con la copertina grande le scritte vanno sotto. */
 @Composable
@@ -226,25 +232,28 @@ fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: 
   }
 }
 
-/** Gioco, stato e trofei della PlayStation, anche da spenta: solo da guardare, quindi non si tocca. */
+/** Gioco, misure, comandi e trofei della PlayStation. Da spenta resta l'ultimo gioco, solo da guardare. */
 @Composable
-fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false, trofei: Boolean = true) {
+fun WidgetConsole(
+  console: Console,
+  comandi: Comandi,
+  immagine: suspend (String) -> ByteArray?,
+  onApri: () -> Unit,
+  modifier: Modifier = Modifier,
+  scorre: Boolean = false,
+  trofei: Boolean = true,
+  misure: Int = 3,
+) {
   val copertina = console.ultimo?.copertina ?: console.copertina
-  Scheda(modifier, scorre, sfondo = sfondoDi(copertina, immagine)) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-      Copertina(copertina, immagine, R.drawable.ic_console)
-      val gioco = console.gioco ?: console.ultimo?.titolo
-      Column(Modifier.weight(1f)) {
-        if (gioco != null) {
-          BasicText(console.nome, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        BasicText(
-          gioco ?: console.nome,
-          style = testo(18.sp, peso = FontWeight.SemiBold),
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
-        BasicText(console.descrizione(), style = testo(15.sp, Colori.tenue))
+  val ps5 = console.ps5
+  // Più stretto delle altre: in tre righe ci stanno anche i trofei.
+  Scheda(modifier, scorre, sfondo = sfondoDi(copertina, immagine), spazio = 9.dp) {
+    TestaConsole(console, immagine) { if (ps5 != null) Tondo(R.drawable.ic_regola, "Informazioni e comandi", lato = 48.dp, onClick = onApri) }
+    if (ps5 != null) Misure(ps5.misure().take(misure))
+    if (ps5 != null && (ps5.puoAvviare || ps5.riposo)) {
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        if (ps5.puoAvviare) Pillola(R.drawable.ic_riprendi, "Avvia un gioco", onApri)
+        if (ps5.riposo) Pillola(R.drawable.ic_notte, "Riposo") { comandi.riposoDaConfermare = true }
       }
     }
     if (console.livello != null) {
@@ -256,14 +265,34 @@ fun WidgetConsole(console: Console, immagine: suspend (String) -> ByteArray?, mo
         console.progresso?.let { Avanzamento(it) }
       }
     }
-    if (trofei && console.trofei.size == TROFEI.size) {
-      Row(Modifier.fillMaxWidth()) {
-        for ((nome, quanti) in TROFEI.zip(console.trofei)) {
-          Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText("$quanti", style = numeri(18.sp))
-            BasicText(nome, style = testo(13.sp, Colori.tenue))
-          }
-        }
+    if (trofei && console.trofei.size == TROFEI.size) Misure(TROFEI.zip(console.trofei) { nome, quanti -> nome to "$quanti" })
+  }
+}
+
+/** Copertina, gioco e stato della PlayStation; [azione] sta in fondo alla riga. */
+@Composable
+fun TestaConsole(console: Console, immagine: suspend (String) -> ByteArray?, azione: @Composable RowScope.() -> Unit) {
+  Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    Copertina(console.ultimo?.copertina ?: console.copertina, immagine, R.drawable.ic_console)
+    val gioco = console.gioco ?: console.ultimo?.titolo
+    Column(Modifier.weight(1f)) {
+      if (gioco != null) BasicText(console.nome, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      BasicText(gioco ?: console.nome, style = testo(18.sp, peso = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+      BasicText(console.descrizione(adesso().toInstant()), style = testo(15.sp, Colori.tenue))
+    }
+    azione()
+  }
+}
+
+/** Numeri in fila, ognuno con il suo nome sotto. */
+@Composable
+fun Misure(voci: List<Pair<String, String>>) {
+  if (voci.isEmpty()) return
+  Row(Modifier.fillMaxWidth()) {
+    for ((nome, valore) in voci) {
+      Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        BasicText(valore, style = numeri(18.sp), maxLines = 1)
+        BasicText(nome, style = testo(13.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
     }
   }
@@ -327,6 +356,7 @@ fun Scheda(
   sfondo: Sfondo? = null,
   /** Dove sta il contenuto quando l'altezza è fissa e ne avanza. */
   verticale: Alignment.Vertical = Alignment.Top,
+  spazio: Dp = 14.dp,
   contenuto: @Composable ColumnScope.() -> Unit,
 ) {
   Column(
@@ -337,7 +367,7 @@ fun Scheda(
       .padding(vertical = 8.dp)
       .then(if (scorre) Modifier.verticalScroll(rememberScrollState()) else Modifier)
       .padding(horizontal = 16.dp, vertical = 8.dp),
-    Arrangement.spacedBy(14.dp, verticale),
+    Arrangement.spacedBy(spazio, verticale),
   ) {
     contenuto()
   }

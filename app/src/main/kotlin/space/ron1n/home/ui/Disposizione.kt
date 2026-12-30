@@ -24,10 +24,10 @@ enum class TipoWidget(val nome: String, val larga: Int, val alta: Int, val categ
   ROBOT("Robot", 2, 1, Categoria.DISPOSITIVI),
   CONSUMI("Consumi", 2, 3, Categoria.INFORMAZIONI),
   AUTOMAZIONI("Automazioni", 2, 2, Categoria.CASA),
-  LETTORE("In riproduzione", 2, 2, Categoria.MULTIMEDIA),
+  /** Quello che è in riproduzione e, sotto, i titoli da riprendere. */
+  LETTORE("Continua a guardare", 2, 4, Categoria.MULTIMEDIA),
   CONSOLE("PlayStation", 2, 3, Categoria.MULTIMEDIA),
   PC("Giochi del PC", 2, 2, Categoria.MULTIMEDIA),
-  NUVIO("Continua a guardare", 2, 2, Categoria.MULTIMEDIA),
   RON1NOS("ron1nOS", 2, 2, Categoria.INFORMAZIONI),
 }
 
@@ -99,10 +99,9 @@ fun predefinita(casa: Casa, conNuvio: Boolean = false): List<Posto> {
     ) + casa.dispositivi.filter { it.tipo != Tipo.ROBOT }.take(8).mapIndexed { i, d -> posto(TipoWidget.DISPOSITIVO, 2 + i % 2, sotto + i / 2, d.id) }
   val altri =
     listOfNotNull(
-      TipoWidget.LETTORE.takeIf { casa.lettori.isNotEmpty() || casa.ultimoVisto != null },
+      TipoWidget.LETTORE.takeIf { casa.lettori.isNotEmpty() || casa.ultimoVisto != null || conNuvio },
       TipoWidget.CONSOLE.takeIf { casa.console != null },
       TipoWidget.PC.takeIf { casa.pc != null },
-      TipoWidget.NUVIO.takeIf { conNuvio },
       TipoWidget.AUTOMAZIONI.takeIf { casa.automazioni.isNotEmpty() },
       TipoWidget.STANZE.takeIf { casa.stanze.size > 1 },
       TipoWidget.RON1NOS.takeIf { casa.ron1nos != null },
@@ -111,7 +110,7 @@ fun predefinita(casa: Casa, conNuvio: Boolean = false): List<Posto> {
 }
 
 /** Quello che si può ancora mettere nella griglia, per sezione. Le sezioni vuote non ci sono. */
-fun daAggiungere(posti: List<Posto>, casa: Casa, conNuvio: Boolean): Map<Categoria, List<Posto>> {
+fun daAggiungere(posti: List<Posto>, casa: Casa): Map<Categoria, List<Posto>> {
   val presenti = posti.map { it.chiave }.toSet()
   val possibili =
     TipoWidget.entries.flatMap { t ->
@@ -125,7 +124,6 @@ fun daAggiungere(posti: List<Posto>, casa: Casa, conNuvio: Boolean): Map<Categor
               TipoWidget.CONSOLE -> casa.console == null
               TipoWidget.PC -> casa.pc == null
               TipoWidget.RON1NOS -> casa.ron1nos == null
-              TipoWidget.NUVIO -> !conNuvio
               else -> false
             }
           if (manca) emptyList() else listOf(carta())
@@ -142,8 +140,22 @@ fun List<Posto>.scrivi(): String = joinToString("\n") { "${it.tipo} ${it.x} ${it
 fun leggiGriglia(testo: String): List<Posto> =
   testo.lines().mapNotNull { riga ->
     val parti = riga.split(" ")
-    val tipo = TipoWidget.entries.firstOrNull { it.name == parti[0] } ?: return@mapNotNull null
+    val tipo = TipoWidget.entries.firstOrNull { it.name == parti[0] } ?: TipoWidget.LETTORE.takeIf { parti[0] == NUVIO } ?: return@mapNotNull null
     val numeri = parti.drop(1).take(4).mapNotNull { it.toIntOrNull() }.takeIf { it.size == 4 } ?: return@mapNotNull null
     val (x, y, larga, alta) = numeri
     Posto(tipo, parti.getOrNull(5), x, y, larga, alta).takeIf { x >= 0 && y >= 0 && larga > 0 && alta > 0 && x + larga <= COLONNE }
-  }
+  }.unisci(TipoWidget.LETTORE)
+
+/** Fino alla 0.12 "Continua a guardare" era una carta a sé, accanto a "In riproduzione". */
+private const val NUVIO = "NUVIO"
+
+/** Di due carte uguali resta la più grande, che scende fin dove c'è posto per prendere l'altezza di entrambe. */
+private fun List<Posto>.unisci(tipo: TipoWidget): List<Posto> {
+  val doppie = filter { it.tipo == tipo }.sortedWith(compareBy({ -it.larga * it.alta }, { it.y }, { it.x }))
+  if (doppie.size < 2) return this
+  val altre = filter { it.tipo != tipo }
+  val prima = doppie.first()
+  val misure = (prima.alta..maxOf(prima.alta, doppie.sumOf { it.alta }.coerceAtMost(ALTEZZA_MASSIMA))).map { prima.copy(alta = it) }
+  val una = misure.takeWhile { p -> altre.none { it.tocca(p) } }.lastOrNull() ?: prima
+  return mapNotNull { if (it === prima) una else it.takeIf { p -> p.tipo != tipo } }
+}
