@@ -56,6 +56,7 @@ fun PaginaCasa(
   onStanza: (String) -> Unit,
   onConsumi: () -> Unit,
   onNuvio: () -> Unit,
+  onPasti: () -> Unit,
 ) {
   Column(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp)) {
     // Le prime tre in grande, le altre sotto come riquadri.
@@ -98,6 +99,8 @@ fun PaginaCasa(
         Griglia(sparsi, 3) { RiquadroDispositivo(it, comandi, onRegola, Modifier.weight(1f)) }
       }
       Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
+        if (casa.rifiuti.isNotEmpty()) WidgetRifiuti(casa.rifiuti)
+        casa.pasti?.let { WidgetPasti(it, immagine, onApri = onPasti) }
         for (l in casa.lettori) WidgetLettore(l, comandi, immagine)
         casa.console?.takeIf { it.gioco != null }?.let { WidgetConsole(it, immagine) }
         casa.pc?.takeIf { it.inGioco }?.let { WidgetPc(it, immagine) }

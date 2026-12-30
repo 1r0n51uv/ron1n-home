@@ -1,5 +1,6 @@
 package space.ron1n.home.ui
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,6 +10,8 @@ import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Console
 import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
+import space.ron1n.home.casa.Pasti
+import space.ron1n.home.casa.Ritiro
 import space.ron1n.home.casa.Tipo
 
 class DisposizioneTest {
@@ -106,5 +109,16 @@ class DisposizioneTest {
     val tutte = carte.values.flatten().fold(emptyList<Posto>()) { g, p -> g.aggiungi(p.tipo, p.cosa) }
     assertTrue(senzaSovrapposizioni(tutte))
     assertTrue(daAggiungere(tutte, casa, conNuvio = false).isEmpty())
+  }
+
+  @Test
+  fun `rifiuti e pasti ci sono solo se arrivano i dati`() {
+    val tipi = setOf(TipoWidget.RIFIUTI, TipoWidget.PASTI)
+    val oggi = LocalDate.of(2026, 12, 30)
+    val conDati = casa.copy(rifiuti = listOf(Ritiro(oggi, emptyList())), pasti = Pasti(oggi, emptyList()))
+    assertTrue(predefinita(conDati).map { it.tipo }.containsAll(tipi))
+    assertTrue(senzaSovrapposizioni(predefinita(conDati)))
+    assertFalse(griglia.any { it.tipo in tipi })
+    assertEquals(tipi, daAggiungere(griglia, conDati, conNuvio = false).getValue(Categoria.INFORMAZIONI).map { it.tipo }.toSet() - TipoWidget.CONSUMI)
   }
 }

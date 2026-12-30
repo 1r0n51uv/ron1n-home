@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-30
+
+- Due carte nuove: "Raccolta rifiuti", con cosa mettere fuori stasera e le
+  prossime sere, e "Pasti", con il prossimo piatto, la foto, il resto di oggi e
+  quello che va scongelato o preparato prima. Un tocco apre la ricetta
+  ([#PR](https://github.com/1r0n51uv/ron1n-home/pull/PR))
+
 ## 2026-12-29
 
 - Versione 0.12.1, con il gioco della PS5 letto dalla console

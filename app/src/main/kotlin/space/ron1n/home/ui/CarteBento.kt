@@ -83,6 +83,7 @@ class DatiBento(
   val onConsumi: () -> Unit,
   val onAutomazioni: () -> Unit,
   val onNuvio: () -> Unit,
+  val onPasti: () -> Unit = {},
 )
 
 /** Una carta mostra quello che ci sta: in una casella l'essenziale, allargandola i dettagli. */
@@ -104,6 +105,8 @@ fun CartaBento(p: Posto, d: DatiBento, modifier: Modifier) {
     TipoWidget.PC -> d.casa.pc?.let { CartaPc(p, it, d, modifier) } ?: Assente(p, modifier)
     TipoWidget.NUVIO -> d.nuvio?.let { CartaNuvio(p, it, d, modifier) } ?: Assente(p, modifier)
     TipoWidget.RON1NOS -> d.casa.ron1nos?.let { CartaRon1nos(p, it, modifier) } ?: Assente(p, modifier)
+    TipoWidget.RIFIUTI -> if (d.casa.rifiuti.isEmpty()) Assente(p, modifier) else CartaRifiuti(p, d.casa.rifiuti, modifier)
+    TipoWidget.PASTI -> d.casa.pasti?.let { CartaPasti(p, it, d.immagine, modifier, d.onPasti) } ?: Assente(p, modifier)
   }
 }
 
@@ -116,7 +119,7 @@ private fun Assente(p: Posto, modifier: Modifier) = Essenziale(p, null, p.tipo.n
  * una riga sotto. [azione] compare solo se c'è posto.
  */
 @Composable
-private fun Essenziale(
+internal fun Essenziale(
   p: Posto,
   @DrawableRes icona: Int?,
   evidenza: String,

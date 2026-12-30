@@ -88,7 +88,7 @@ private fun Lettore.daRicordare(): UltimoVisto? {
 }
 
 /** Le immagini da tenere sul tablet, anche se nessuno sta guardando la carta che le mostra. */
-fun Casa.copertine(): List<String> = listOfNotNull(ultimoVisto?.copertina, console?.ultimo?.copertina) + pc?.giochi.orEmpty().mapNotNull { it.copertina }
+fun Casa.copertine(): List<String> = listOfNotNull(ultimoVisto?.copertina, console?.ultimo?.copertina) + pc?.giochi.orEmpty().mapNotNull { it.copertina } + pasti?.foto().orEmpty()
 
 private fun Console.ricordando(prima: Console?): Console {
   // Il gioco di adesso, con la copertina di prima se per un attimo manca.
