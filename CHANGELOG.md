@@ -5,7 +5,7 @@
 - Due carte nuove: "Raccolta rifiuti", con cosa mettere fuori stasera e le
   prossime sere, e "Pasti", con il prossimo piatto, la foto, il resto di oggi e
   quello che va scongelato o preparato prima. Un tocco apre la ricetta
-  ([#PR](https://github.com/1r0n51uv/ron1n-home/pull/PR))
+  ([#18](https://github.com/1r0n51uv/ron1n-home/pull/18))
 
 ## 2026-12-29
 
