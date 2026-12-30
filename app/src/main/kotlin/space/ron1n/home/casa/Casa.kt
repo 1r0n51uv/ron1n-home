@@ -139,9 +139,9 @@ enum class Funzione(val bit: Int) {
 }
 
 /**
- * La PlayStation: si guarda, non si comanda. Il gioco lo dice la console stessa
- * (INFRA-020 nel repo `ron1n`) o, se tace, PlayStation Network, che dà anche
- * livello e trofei.
+ * La PlayStation. Il gioco, le misure e i comandi li dà la console stessa
+ * (INFRA-020 nel repo `ron1n`); se tace restano il gioco, il livello e i trofei
+ * di PlayStation Network, solo da guardare.
  */
 data class Console(
   val nome: String,
@@ -155,6 +155,8 @@ data class Console(
   val trofei: List<Int>,
   /** Quello di adesso o, a console spenta, l'ultimo visto. */
   val ultimo: UltimoGioco? = null,
+  /** Null se la console non parla. */
+  val ps5: Ps5? = null,
 ) {
   val raggiungibile
     get() = stato !in ASSENTI
@@ -195,7 +197,12 @@ data class Casa(
 }
 
 /** Un'entità come la manda `subscribe_entities`. */
-data class Entita(val stato: String, val attributi: Map<String, JsonElement>)
+data class Entita(
+  val stato: String,
+  val attributi: Map<String, JsonElement>,
+  /** Da quando lo stato è questo. */
+  val da: Instant? = null,
+)
 
 /** Stanza di ogni entità e quelle da non mostrare, dai registri di Home Assistant. */
 data class Registro(
@@ -222,18 +229,21 @@ fun applica(entita: Map<String, Entita>, evento: JsonObject): Map<String, Entita
   val nuove = entita.toMutableMap()
   evento.oggetto("a")?.forEach { (id, v) ->
     val o = v.jsonObject
-    nuove[id] = Entita(o.testo("s").orEmpty(), o.oggetto("a").orEmpty())
+    nuove[id] = Entita(o.testo("s").orEmpty(), o.oggetto("a").orEmpty(), o.cambiato())
   }
   evento.oggetto("c")?.forEach { (id, v) ->
     val vecchia = nuove[id] ?: return@forEach
     val piu = v.jsonObject.oggetto("+")
     val tolti = (v.jsonObject.oggetto("-")?.get("a") as? JsonArray).orEmpty().mapNotNull { it.testo() }.toSet()
     nuove[id] =
-      Entita(piu?.testo("s") ?: vecchia.stato, (vecchia.attributi - tolti) + piu?.oggetto("a").orEmpty())
+      Entita(piu?.testo("s") ?: vecchia.stato, (vecchia.attributi - tolti) + piu?.oggetto("a").orEmpty(), piu?.cambiato() ?: vecchia.da)
   }
   (evento["r"] as? JsonArray)?.forEach { nuove.remove(it.testo()) }
   return nuove
 }
+
+/** `lc`, in secondi: Home Assistant lo manda solo quando cambia lo stato. */
+private fun JsonObject.cambiato(): Instant? = numero("lc")?.let { Instant.ofEpochSecond(it.toLong()) }
 
 /** Legge i tre elenchi dei registri: la stanza di un'entità, se manca, è quella del suo dispositivo. */
 fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Registro {
@@ -342,7 +352,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
 private fun Entita.istante(nome: String) =
   attributi[nome]?.testo()?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
 
-private val ASSENTI = setOf("unavailable", "unknown")
+internal val ASSENTI = setOf("unavailable", "unknown")
 
 /** Null se non c'è niente da mostrare: spento, assente o fermo senza un titolo. */
 private fun lettore(id: String, nome: String, e: Entita): Lettore? {
@@ -430,31 +440,17 @@ fun Ron1nos.scaricamenti(): String? =
     else -> listOfNotNull("$download", velocita?.let { "%.1f MB/s".format(Locale.ITALIAN, it / 1_000_000) }).joinToString(" · ")
   }
 
-/** Quello che la PS5 dice di sé: [codice] è quello del gioco in corso, null se non ce n'è. */
-private data class Ps5(val titolo: String?, val codice: String?, val copertina: String?)
-
-/** Null se la console non parla: spenta, a riposo o senza i suoi programmi. */
-private fun ps5(entita: Map<String, Entita>): Ps5? {
-  // Senza chi legge i valori direbbe sempre che non gira niente.
-  if (entita["binary_sensor.ps5_ps5_exporter"]?.stato != "on") return null
-  fun stato(id: String) = entita[id]?.stato?.takeIf { it !in ASSENTI }
-  val codice = stato("sensor.ps5_game_title_id") ?: return Ps5(null, null, null)
-  // La copertina arriva un attimo dopo: finché è di un altro gioco non vale.
-  val copertina = entita["sensor.ps5_copertina"]?.takeIf { it.stato == codice }?.attributi?.get("immagine")?.testo()
-  // Di un gioco che non conosce la console dà il codice anche come titolo.
-  return Ps5(stato("sensor.ps5_game")?.takeIf { it != codice }, codice, copertina?.ifEmpty { null })
-}
-
 private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
   val rete = dallaRete(entita, registro)
   val ps5 = ps5(entita) ?: return rete
   val base = rete ?: Console("PlayStation 5", "on", null, null, null, null, emptyList())
-  if (ps5.codice == null) return base.copy(stato = "on", gioco = null, copertina = null)
+  if (ps5.codice == null) return base.copy(stato = "on", gioco = null, copertina = null, ps5 = ps5)
   val gioco = ps5.titolo ?: base.gioco ?: ps5.codice
   return base.copy(
     stato = "playing",
     gioco = gioco,
     copertina = ps5.copertina?.di("console · $gioco") ?: base.copertina?.takeIf { base.gioco == gioco },
+    ps5 = ps5,
   )
 }
 
@@ -682,4 +678,4 @@ internal fun JsonObject.testo(chiave: String) = get(chiave)?.testo()
 
 internal fun JsonElement.testo() = (this as? JsonPrimitive)?.contentOrNull
 
-private fun Map<String, JsonElement>.numero(chiave: String) = (get(chiave) as? JsonPrimitive)?.doubleOrNull
+internal fun Map<String, JsonElement>.numero(chiave: String) = (get(chiave) as? JsonPrimitive)?.doubleOrNull

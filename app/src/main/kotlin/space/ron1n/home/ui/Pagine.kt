@@ -57,6 +57,7 @@ fun PaginaCasa(
   onConsumi: () -> Unit,
   onNuvio: () -> Unit,
   onPasti: () -> Unit,
+  onConsole: () -> Unit,
 ) {
   Column(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp)) {
     // Le prime tre in grande, le altre sotto come riquadri.
@@ -101,16 +102,20 @@ fun PaginaCasa(
       Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
         if (casa.rifiuti.isNotEmpty()) WidgetRifiuti(casa.rifiuti)
         casa.pasti?.let { WidgetPasti(it, immagine, onApri = onPasti) }
-        for (l in casa.lettori) WidgetLettore(l, comandi, immagine)
-        casa.console?.takeIf { it.gioco != null }?.let { WidgetConsole(it, immagine) }
+        val guarda =
+          @Composable {
+            WidgetGuarda(casa.lettori.firstOrNull(), casa.ultimoVisto, nuvio, comandi, immagine, onNuvio, onRiproduci = casa.riproduceSu?.let { tv -> { comandi.riproduci(it, tv) } })
+          }
+        if (casa.lettori.isNotEmpty()) guarda()
+        for (l in casa.lettori.drop(1)) WidgetLettore(l, comandi, immagine)
+        casa.console?.takeIf { it.gioco != null }?.let { WidgetConsole(it, comandi, immagine, onConsole) }
         casa.pc?.takeIf { it.inGioco }?.let { WidgetPc(it, immagine) }
         for (r in casa.dispositivi.filter { it.tipo == Tipo.ROBOT }) WidgetRobot(r, comandi)
         if (casa.consumi.isNotEmpty()) WidgetConsumi(oggi, problemaConsumi, onConsumi)
         if (casa.automazioni.isNotEmpty()) WidgetAutomazioni(casa.automazioni, casa.sole, comandi)
-        if (nuvio != null) WidgetNuvio(nuvio, immagine, onNuvio, onRiproduci = casa.riproduceSu?.let { tv -> { comandi.riproduci(it, tv) } })
-        casa.console?.takeIf { it.gioco == null }?.let { WidgetConsole(it, immagine) }
+        if (casa.lettori.isEmpty() && (nuvio != null || casa.ultimoVisto != null)) guarda()
+        casa.console?.takeIf { it.gioco == null }?.let { WidgetConsole(it, comandi, immagine, onConsole) }
         casa.pc?.takeIf { !it.inGioco }?.let { WidgetPc(it, immagine) }
-        if (casa.lettori.isEmpty()) casa.ultimoVisto?.let { WidgetUltimo(it, immagine) }
         casa.ron1nos?.let { WidgetRon1nos(it) }
       }
     }

@@ -96,6 +96,7 @@ fun SchermataCasa(
   var aperta by remember { mutableStateOf<String?>(null) }
   var nuvioAperto by remember { mutableStateOf(false) }
   var pastiAperti by remember { mutableStateOf(false) }
+  var consoleAperta by remember { mutableStateOf(false) }
   var modifica by remember { mutableStateOf(false) }
   var aggiungi by remember { mutableStateOf(false) }
   // Le sezioni chiuse in "Aggiungi": restano chiuse anche riaprendolo.
@@ -107,9 +108,11 @@ fun SchermataCasa(
     aperta = null
     nuvioAperto = false
     pastiAperti = false
+    consoleAperta = false
     modifica = false
     aggiungi = false
     comandi.daConfermare = null
+    comandi.riposoDaConfermare = false
   }
   val apri = { d: Dispositivo -> aperta = d.id }
   val vaiAllaStanza = { s: String ->
@@ -143,6 +146,7 @@ fun SchermataCasa(
       onAutomazioni = { pagina = Pagina.AUTOMAZIONI },
       onNuvio = { nuvioAperto = true },
       onPasti = { pastiAperti = true },
+      onConsole = { consoleAperta = true },
     )
 
   Row(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(if (bento) 24.dp else 32.dp)) {
@@ -210,6 +214,7 @@ fun SchermataCasa(
             onConsumi = { pagina = Pagina.CONSUMI },
             onNuvio = { nuvioAperto = true },
             onPasti = { pastiAperti = true },
+            onConsole = { consoleAperta = true },
           )
         Pagina.STANZE -> PaginaStanze(casa, stanzaOra, comandi) { stanza = it }
         Pagina.CONSUMI -> PaginaConsumi(casa.consumi, raccolta)
@@ -225,7 +230,7 @@ fun SchermataCasa(
 
   if (aggiungi) {
     AggiungiCarta(
-      daAggiungere(posti, casa, conNuvio = nuvio != null),
+      daAggiungere(posti, casa),
       dati,
       chiuse,
       onChiuse = { chiuse = it },
@@ -256,6 +261,22 @@ fun SchermataCasa(
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
         Pulsante("Annulla", { comandi.daConfermare = null }, Modifier.weight(1f))
         Pulsante("Spegni", comandi::conferma, Modifier.weight(1f), primario = true)
+      }
+    }
+  }
+  // Se intanto la console si spegne non c'è più niente da comandare.
+  val console = casa.console
+  val ps5 = console?.ps5
+  if (consoleAperta && console != null && ps5 != null) PannelloConsole(console, ps5, comandi, immagine) { consoleAperta = false }
+  if (comandi.riposoDaConfermare && ps5?.riposo == true) {
+    Sopra(onChiudi = { comandi.riposoDaConfermare = false }) {
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicText("Metto a riposo la PlayStation?", style = titolo(26.sp))
+        BasicText("Da qui non si riaccende: serve il controller", style = testo(17.sp, Colori.tenue))
+      }
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+        Pulsante("Annulla", { comandi.riposoDaConfermare = false }, Modifier.weight(1f))
+        Pulsante("Riposo", comandi::riposo, Modifier.weight(1f), primario = true)
       }
     }
   }

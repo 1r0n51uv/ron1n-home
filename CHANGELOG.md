@@ -6,6 +6,11 @@
   prossime sere, e "Pasti", con il prossimo piatto, la foto, il resto di oggi e
   quello che va scongelato o preparato prima. Un tocco apre la ricetta
   ([#18](https://github.com/1r0n51uv/ron1n-home/pull/18))
+- Versione 0.13.0. "In riproduzione" e "Continua a guardare" sono una carta sola:
+  in alto quello che va, con i comandi, e sotto gli altri titoli, fino a sei. La
+  PlayStation mostra da quanto si gioca, temperatura, consumo, fotogrammi, ventola,
+  spazio libero e ultimo trofeo, e dal pannello si avvia un gioco, si cambia la luce
+  e si mette a riposo ([#17](https://github.com/1r0n51uv/ron1n-home/pull/17))
 
 ## 2026-12-29
 

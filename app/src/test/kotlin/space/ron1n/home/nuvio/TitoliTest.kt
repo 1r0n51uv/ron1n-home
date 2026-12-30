@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import space.ron1n.home.casa.Lettore
 
 class TitoliTest {
   private fun json(testo: String) = Json.parseToJsonElement(testo)
@@ -89,5 +90,13 @@ class TitoliTest {
     assertEquals(emptyList<Titolo>(), leggiTitoli(emptyList<Titolo>().scrivi()))
     assertNull(leggiTitoli(null))
     assertNull(leggiTitoli("rotto"))
+  }
+
+  @Test
+  fun `quello che è in riproduzione non sta anche tra i titoli da riprendere`() {
+    val titoli = listOf("Serie", "Film").map { Titolo("tt0000001", it, "", null, 10) }
+    val tv = Lettore("media_player.tv", "TV", "playing", "serie", null, null, null, 0)
+    assertEquals(listOf("Film"), titoli.senza(tv).map { it.nome })
+    assertEquals(titoli, titoli.senza(null))
   }
 }
