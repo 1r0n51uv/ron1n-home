@@ -29,6 +29,8 @@ enum class TipoWidget(val nome: String, val larga: Int, val alta: Int, val categ
   CONSOLE("PlayStation", 2, 3, Categoria.MULTIMEDIA),
   PC("Giochi del PC", 2, 2, Categoria.MULTIMEDIA),
   RON1NOS("ron1nOS", 2, 2, Categoria.INFORMAZIONI),
+  RIFIUTI("Raccolta rifiuti", 2, 2, Categoria.INFORMAZIONI),
+  PASTI("Pasti", 2, 4, Categoria.INFORMAZIONI),
 }
 
 /** Una carta e le caselle che occupa. [cosa] è l'entità, per dispositivi e robot. */
@@ -105,6 +107,8 @@ fun predefinita(casa: Casa, conNuvio: Boolean = false): List<Posto> {
       TipoWidget.AUTOMAZIONI.takeIf { casa.automazioni.isNotEmpty() },
       TipoWidget.STANZE.takeIf { casa.stanze.size > 1 },
       TipoWidget.RON1NOS.takeIf { casa.ron1nos != null },
+      TipoWidget.RIFIUTI.takeIf { casa.rifiuti.isNotEmpty() },
+      TipoWidget.PASTI.takeIf { casa.pasti != null },
     )
   return altri.fold(fissi) { griglia, tipo -> griglia.aggiungi(tipo) }
 }
@@ -124,6 +128,8 @@ fun daAggiungere(posti: List<Posto>, casa: Casa): Map<Categoria, List<Posto>> {
               TipoWidget.CONSOLE -> casa.console == null
               TipoWidget.PC -> casa.pc == null
               TipoWidget.RON1NOS -> casa.ron1nos == null
+              TipoWidget.RIFIUTI -> casa.rifiuti.isEmpty()
+              TipoWidget.PASTI -> casa.pasti == null
               else -> false
             }
           if (manca) emptyList() else listOf(carta())

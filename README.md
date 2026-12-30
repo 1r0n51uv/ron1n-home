@@ -60,6 +60,11 @@ attraverso `sensor.tv_in_onda` e `script.tv_riproduci` di Home Assistant: si
 installano dal repo `ron1n`, in `infra/homeassistant`. Delle altre app della TV si
 vede solo il nome.
 
+"Raccolta rifiuti" e "Pasti" vengono da `sensor.rifiuti` e `sensor.ron1nos_pasti`,
+che si installano allo stesso modo da `infra/homeassistant`. Il calendario delle
+raccolte si cambia lì. I pasti sono il piano di ron1nOS, e quello che va
+scongelato o preparato prima sono le azioni scritte nelle sue ricette.
+
 Misure e comandi della PlayStation vengono da ps5-homeassistant, che gira sulla
 console (nel repo `ron1n`, `infra/mqtt`): si vede e si comanda solo quello che la
 console offre. "Avvia un gioco" vuole ShadowMountPlus e nessun gioco in corso, la luce

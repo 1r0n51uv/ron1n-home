@@ -189,6 +189,8 @@ data class Casa(
   /** La TV su cui si può far partire un titolo, se Home Assistant ha lo script (HOME-018). */
   val riproduceSu: String? = null,
   val ultimoVisto: UltimoVisto? = null,
+  val rifiuti: List<Ritiro> = emptyList(),
+  val pasti: Pasti? = null,
 ) {
   val stanze
     get() = dispositivi.mapNotNull { it.stanza }.distinct()
@@ -342,6 +344,8 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
     },
     entita["sun.sun"]?.let { Sole(it.stato == "above_horizon", it.istante("next_rising"), it.istante("next_setting")) },
     dispositivi.singleOrNull { it.tipo == Tipo.TV }?.id?.takeIf { entita[RIPRODUCI]?.stato !in ASSENTI + null },
+    rifiuti = rifiuti(entita),
+    pasti = pasti(entita),
   )
 }
 

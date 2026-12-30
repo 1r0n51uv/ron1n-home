@@ -10,26 +10,34 @@ import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import space.ron1n.home.casa.Automazione
+import space.ron1n.home.casa.Avviso
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Console
 import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.GIORNI
-import space.ron1n.home.casa.Giorno
 import space.ron1n.home.casa.GiocoPs5
+import space.ron1n.home.casa.Giorno
+import space.ron1n.home.casa.Ingrediente
 import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.LucePs5
 import space.ron1n.home.casa.Meteo
+import space.ron1n.home.casa.Pasti
+import space.ron1n.home.casa.Pasto
+import space.ron1n.home.casa.Piatto
 import space.ron1n.home.casa.Previsione
 import space.ron1n.home.casa.Ps5
 import space.ron1n.home.casa.Punto
 import space.ron1n.home.casa.Regola
+import space.ron1n.home.casa.Rifiuto
+import space.ron1n.home.casa.Ritiro
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.Tempo
@@ -149,4 +157,26 @@ private val CASA =
       ),
     automazioni = listOf(Automazione("automation.sera", "Luci la sera", attiva = true, raggiungibile = true)),
     meteo = Meteo("partlycloudy", 9, List(12) { Previsione(Instant.now().plusSeconds(3600L * it), "cloudy", 9 - it / 2) }, 4, 11),
+    rifiuti =
+      List(8) { i ->
+        Ritiro(LocalDate.now().plusDays(i.toLong()), listOf(listOf(Rifiuto.PLASTICA, Rifiuto.UMIDO), listOf(Rifiuto.INDIFFERENZIATO), emptyList(), listOf(Rifiuto.UMIDO), listOf(Rifiuto.CARTA, Rifiuto.UMIDO), listOf(Rifiuto.VETRO), listOf(Rifiuto.LATTINE), listOf(Rifiuto.PLASTICA))[i])
+      },
+    pasti =
+      Pasti(
+        LocalDate.now(),
+        listOf(
+          Piatto(Pasto.COLAZIONE, LocalTime.of(8, 0), "Porridge ai mirtilli", 380, fatto = true, immagine = "porridge"),
+          Piatto(Pasto.PRANZO, LocalTime.of(13, 0), "Insalata di farro", 540, fatto = true, immagine = "farro"),
+          Piatto(
+            Pasto.CENA,
+            LocalTime.of(20, 30),
+            "Pasta al pomodoro e basilico",
+            620,
+            immagine = "pasta",
+            ingredienti = listOf(Ingrediente("Pasta", 90), Ingrediente("Passata di pomodoro", 150), Ingrediente("Basilico", 5), Ingrediente("Olio d'oliva", 10)),
+            passi = listOf("Scalda l'olio e cuoci la passata per dieci minuti.", "Cuoci la pasta al dente e scolala.", "Salta tutto in padella e aggiungi il basilico."),
+          ),
+        ),
+        listOf(Avviso("a", "Scongela il pesce", LocalDate.now().atTime(21, 0), LocalDate.now().plusDays(1), Pasto.PRANZO, "Merluzzo al forno")),
+      ),
   )

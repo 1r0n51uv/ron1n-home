@@ -95,6 +95,7 @@ fun SchermataCasa(
   // La luce aperta, per id: il pannello segue lo stato in tempo reale.
   var aperta by remember { mutableStateOf<String?>(null) }
   var nuvioAperto by remember { mutableStateOf(false) }
+  var pastiAperti by remember { mutableStateOf(false) }
   var consoleAperta by remember { mutableStateOf(false) }
   var modifica by remember { mutableStateOf(false) }
   var aggiungi by remember { mutableStateOf(false) }
@@ -106,6 +107,7 @@ fun SchermataCasa(
     pagina = opzioni.principale.pagina
     aperta = null
     nuvioAperto = false
+    pastiAperti = false
     consoleAperta = false
     modifica = false
     aggiungi = false
@@ -143,6 +145,7 @@ fun SchermataCasa(
       onConsumi = { pagina = Pagina.CONSUMI },
       onAutomazioni = { pagina = Pagina.AUTOMAZIONI },
       onNuvio = { nuvioAperto = true },
+      onPasti = { pastiAperti = true },
       onConsole = { consoleAperta = true },
     )
 
@@ -210,6 +213,7 @@ fun SchermataCasa(
             onStanza = vaiAllaStanza,
             onConsumi = { pagina = Pagina.CONSUMI },
             onNuvio = { nuvioAperto = true },
+            onPasti = { pastiAperti = true },
             onConsole = { consoleAperta = true },
           )
         Pagina.STANZE -> PaginaStanze(casa, stanzaOra, comandi) { stanza = it }
@@ -277,6 +281,7 @@ fun SchermataCasa(
     }
   }
   if (nuvioAperto && nuvio != null && azioniNuvio != null) PannelloNuvio(nuvio, azioniNuvio) { nuvioAperto = false }
+  casa.pasti?.takeIf { pastiAperti }?.let { PannelloPasti(it, immagine) { pastiAperti = false } }
 }
 
 @Composable

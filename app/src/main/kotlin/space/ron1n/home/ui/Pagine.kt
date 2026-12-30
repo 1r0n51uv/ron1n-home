@@ -56,6 +56,7 @@ fun PaginaCasa(
   onStanza: (String) -> Unit,
   onConsumi: () -> Unit,
   onNuvio: () -> Unit,
+  onPasti: () -> Unit,
   onConsole: () -> Unit,
 ) {
   Column(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp)) {
@@ -99,6 +100,8 @@ fun PaginaCasa(
         Griglia(sparsi, 3) { RiquadroDispositivo(it, comandi, onRegola, Modifier.weight(1f)) }
       }
       Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
+        if (casa.rifiuti.isNotEmpty()) WidgetRifiuti(casa.rifiuti)
+        casa.pasti?.let { WidgetPasti(it, immagine, onApri = onPasti) }
         val guarda =
           @Composable {
             WidgetGuarda(casa.lettori.firstOrNull(), casa.ultimoVisto, nuvio, comandi, immagine, onNuvio, onRiproduci = casa.riproduceSu?.let { tv -> { comandi.riproduci(it, tv) } })
