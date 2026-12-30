@@ -56,12 +56,14 @@ import space.ron1n.home.casa.Tasto
 import space.ron1n.home.casa.Tempo
 import space.ron1n.home.casa.Tipo
 import space.ron1n.home.casa.UltimoVisto
+import space.ron1n.home.casa.acceso
 import space.ron1n.home.casa.descrizione
+import space.ron1n.home.casa.giocato
 import space.ron1n.home.casa.misure
 import space.ron1n.home.casa.nomeImmagine
-import space.ron1n.home.casa.ore
 import space.ron1n.home.casa.orologio
 import space.ron1n.home.casa.scaricamenti
+import space.ron1n.home.casa.statoBreve
 
 private const val PASSO_VOLUME = 5
 
@@ -209,51 +211,69 @@ private fun ComandiTv(l: Lettore, comandi: Comandi, puoPausa: Boolean, manda: (S
   }
 }
 
-/** I giochi del PC con le ore di ognuno: quello in corso o l'ultimo in grande, poi i precedenti. Solo da guardare. */
+/**
+ * I giochi del PC con le ore di ognuno: quello in corso o l'ultimo in grande, poi i precedenti. Da spento restano,
+ * e [accende] è lo script che lo accende. [basso] vuol dire che sotto la testa c'è poco posto.
+ */
 @Composable
-fun WidgetPc(pc: ConsolePc, immagine: suspend (String) -> ByteArray?, modifier: Modifier = Modifier, scorre: Boolean = false, altri: Int = 3) {
+fun WidgetPc(
+  pc: ConsolePc,
+  accende: String?,
+  comandi: Comandi,
+  immagine: suspend (String) -> ByteArray?,
+  modifier: Modifier = Modifier,
+  scorre: Boolean = false,
+  altri: Int = 3,
+  basso: Boolean = false,
+) {
   val primo = pc.giochi.firstOrNull()
-  Scheda(modifier, scorre, sfondo = sfondoDi(primo?.copertina, immagine)) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-      Copertina(primo?.copertina, immagine, R.drawable.ic_console)
-      Column(Modifier.weight(1f)) {
-        if (primo != null) BasicText("PC", style = testo(14.sp, Colori.tenue))
-        BasicText(primo?.titolo ?: "PC", style = testo(18.sp, peso = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        BasicText(pc.descrizione(), style = testo(15.sp, Colori.tenue))
-      }
+  val oggi = adesso().toLocalDate()
+  val script = accende?.takeIf { !pc.acceso }
+  Scheda(modifier, scorre, sfondo = sfondoDi(primo?.copertina, immagine, nitido = true), spazio = 12.dp) {
+    TestaGioco("PC", pc.statoBreve(), primo?.titolo, primo?.giocato(oggi), primo?.copertina, immagine) {
+      if (basso && script != null) TondoAccendi("PC", script, comandi)
     }
-    for (g in pc.giochi.drop(1).take(altri)) {
-      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Copertina(g.copertina, immagine, R.drawable.ic_console, larga = 36.dp, alta = 48.dp)
-        BasicText(g.titolo, Modifier.weight(1f), style = testo(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        ore(g.minuti)?.let { BasicText(it, style = numeri(15.sp)) }
-      }
-    }
+    if (!basso && script != null) PillolaAccendi("PC", script, comandi)
+    for (g in pc.giochi.drop(1).take(altri)) RigaGioco(g.titolo, g.giocato(oggi), g.copertina, immagine)
   }
 }
 
-/** Gioco, misure, comandi e trofei della PlayStation. Da spenta resta l'ultimo gioco, solo da guardare. */
+/**
+ * Gioco, misure, comandi, ultimi giochi e trofei della PlayStation. Da spenta restano i giochi, e [accende] è lo
+ * script che la accende. [basso] vuol dire che sotto la testa c'è poco posto.
+ */
 @Composable
 fun WidgetConsole(
   console: Console,
+  accende: String?,
   comandi: Comandi,
   immagine: suspend (String) -> ByteArray?,
   onApri: () -> Unit,
   modifier: Modifier = Modifier,
   scorre: Boolean = false,
-  trofei: Boolean = true,
+  altri: Int = 2,
   misure: Int = 3,
+  basso: Boolean = false,
 ) {
-  val copertina = console.ultimo?.copertina ?: console.copertina
   val ps5 = console.ps5
-  // Più stretto delle altre: in tre righe ci stanno anche i trofei.
-  Scheda(modifier, scorre, sfondo = sfondoDi(copertina, immagine), spazio = 9.dp) {
-    TestaConsole(console, immagine) { if (ps5 != null) Tondo(R.drawable.ic_regola, "Informazioni e comandi", lato = 48.dp, onClick = onApri) }
+  val oggi = adesso().toLocalDate()
+  val script = accende?.takeIf { !console.accesa }
+  Scheda(modifier, scorre, sfondo = sfondoDi(console.ultimo?.copertina ?: console.copertina, immagine, nitido = true), spazio = 12.dp) {
+    TestaConsole(console, immagine) {
+      if (ps5 != null) Tondo(R.drawable.ic_regola, "Informazioni e comandi", lato = 48.dp, onClick = onApri)
+      else if (basso && script != null) TondoAccendi(console.nome, script, comandi)
+    }
+    if (!basso && script != null) PillolaAccendi(console.nome, script, comandi)
     if (ps5 != null) Misure(ps5.misure().take(misure))
     if (ps5 != null && (ps5.puoAvviare || ps5.riposo)) {
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         if (ps5.puoAvviare) Pillola(R.drawable.ic_riprendi, "Avvia un gioco", onApri)
         if (ps5.riposo) Pillola(R.drawable.ic_notte, "Riposo") { comandi.riposoDaConfermare = true }
+      }
+    }
+    for (g in console.recenti.drop(1).take(altri)) {
+      RigaGioco(g.titolo, g.giocato(oggi), g.copertina, immagine) {
+        ps5?.riprende(g)?.let { Tondo(R.drawable.ic_riprendi, "Avvia ${g.titolo}", lato = 48.dp) { comandi.avviaGioco(it) } }
       }
     }
     if (console.livello != null) {
@@ -265,24 +285,57 @@ fun WidgetConsole(
         console.progresso?.let { Avanzamento(it) }
       }
     }
-    if (trofei && console.trofei.size == TROFEI.size) Misure(TROFEI.zip(console.trofei) { nome, quanti -> nome to "$quanti" })
+    if (console.trofei.size == TROFEI.size) Misure(TROFEI.zip(console.trofei) { nome, quanti -> nome to "$quanti" })
   }
 }
 
 /** Copertina, gioco e stato della PlayStation; [azione] sta in fondo alla riga. */
 @Composable
 fun TestaConsole(console: Console, immagine: suspend (String) -> ByteArray?, azione: @Composable RowScope.() -> Unit) {
+  val ora = adesso()
+  val stato = console.descrizione(ora.toInstant())
+  val copertina = console.ultimo?.copertina ?: console.copertina
+  if (console.gioco != null) TestaGioco(console.nome, null, console.gioco, stato, copertina, immagine, azione)
+  else TestaGioco(console.nome, stato, console.ultimo?.titolo, console.ultimo?.giocato(ora.toLocalDate())?.let { "Ultima partita $it" }, copertina, immagine, azione)
+}
+
+/** Copertina e gioco, con [nome] e [stato] sopra; senza un gioco restano solo quelli. */
+@Composable
+private fun TestaGioco(nome: String, stato: String?, gioco: String?, sotto: String?, copertina: String?, immagine: suspend (String) -> ByteArray?, azione: @Composable RowScope.() -> Unit) {
   Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-    Copertina(console.ultimo?.copertina ?: console.copertina, immagine, R.drawable.ic_console)
-    val gioco = console.gioco ?: console.ultimo?.titolo
+    Copertina(copertina, immagine, R.drawable.ic_console)
     Column(Modifier.weight(1f)) {
-      if (gioco != null) BasicText(console.nome, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
-      BasicText(gioco ?: console.nome, style = testo(18.sp, peso = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-      BasicText(console.descrizione(adesso().toInstant()), style = testo(15.sp, Colori.tenue))
+      if (gioco != null) BasicText(listOfNotNull(nome, stato).joinToString(" · "), style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      BasicText(gioco ?: nome, style = testo(18.sp, peso = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+      (if (gioco != null) sotto else stato)?.let { BasicText(it, style = testo(15.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
     azione()
   }
 }
+
+/** Un gioco di prima, come i titoli di "Continua a guardare". */
+@Composable
+private fun RigaGioco(titolo: String, sotto: String?, copertina: String?, immagine: suspend (String) -> ByteArray?, azione: @Composable RowScope.() -> Unit = {}) {
+  Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    Copertina(copertina, immagine, R.drawable.ic_console, larga = 48.dp, alta = 48.dp)
+    Column(Modifier.weight(1f)) {
+      BasicText(titolo, style = testo(16.sp, peso = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      if (sotto != null) BasicText(sotto, style = testo(14.sp, Colori.tenue), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    azione()
+  }
+}
+
+@Composable
+private fun PillolaAccendi(nome: String, script: String, comandi: Comandi) =
+  Pillola(R.drawable.ic_accendi, if (comandi.inCorso(script)) "Si accende" else "Accendi") { comandi.accendi(nome, script) }
+
+@Composable
+fun TondoAccendi(nome: String, script: String, comandi: Comandi) =
+  Box(contentAlignment = Alignment.Center) {
+    Tondo(R.drawable.ic_accendi, "Accendi $nome", lato = 48.dp) { comandi.accendi(nome, script) }
+    if (comandi.inCorso(script)) Caricamento(Colori.testo, Modifier.matchParentSize())
+  }
 
 /** Numeri in fila, ognuno con il suo nome sotto. */
 @Composable

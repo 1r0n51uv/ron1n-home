@@ -52,6 +52,15 @@ class Ps5Test {
   }
 
   @Test
+  fun `un gioco di prima si riavvia per codice o per nome, se la console lo permette`() {
+    val ps5 = con("{}").ps5!!
+    assertEquals("Zeta (PPSA00002)", ps5.riprende(UltimoGioco("Altro nome", null, codice = "PPSA00002"))?.opzione)
+    assertEquals("Alfa (Remake) (PPSA00001)", ps5.riprende(UltimoGioco("Alfa (Remake)", null))?.opzione)
+    assertNull(ps5.riprende(UltimoGioco("Mai visto", null)))
+    assertNull(ps5.copy(codice = "PPSA00001").riprende(UltimoGioco("Zeta", null)))
+  }
+
+  @Test
   fun `quello che manca non si propone`() {
     // Senza ps5-signal la luce non risponde; senza `power_actions` il pulsante non c'è.
     val c = con("""{"r":["button.ps5_rest_mode"],"c":{"select.ps5_light_colour":{"+":{"s":"unavailable"}},"button.ps5_start_game":{"+":{"s":"unavailable"}}}}""")

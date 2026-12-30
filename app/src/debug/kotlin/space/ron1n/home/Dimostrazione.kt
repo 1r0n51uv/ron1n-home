@@ -20,15 +20,18 @@ import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Avviso
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Console
+import space.ron1n.home.casa.ConsolePc
 import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.GIORNI
+import space.ron1n.home.casa.GiocoPc
 import space.ron1n.home.casa.GiocoPs5
 import space.ron1n.home.casa.Giorno
 import space.ron1n.home.casa.Ingrediente
 import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.LucePs5
 import space.ron1n.home.casa.Meteo
+import space.ron1n.home.casa.PS5_RIPOSO
 import space.ron1n.home.casa.Pasti
 import space.ron1n.home.casa.Pasto
 import space.ron1n.home.casa.Piatto
@@ -57,6 +60,13 @@ class Dimostrazione : MainActivity() {
       delay(1200)
       casa.update { c ->
         c.copy(
+          console =
+            when (id) {
+              c.accendePs5 -> c.console?.copy(stato = "on", ps5 = PS5)
+              PS5_RIPOSO -> c.console?.copy(stato = "off", ps5 = null)
+              else -> c.console
+            },
+          pc = if (id == c.accendePc) c.pc?.copy(stato = "aperta") else c.pc,
           lettori =
             c.lettori.map { l ->
               when {
@@ -108,6 +118,19 @@ private val TITOLI =
     Titolo("tt0000004", "Documentario", "mancano 40 min", "documentario", 20),
   )
 
+private val PS5 =
+  Ps5(
+    gradi = 58,
+    ventola = 32,
+    watt = 74,
+    libero = 412,
+    trofeo = Trofeo("Primo passo", "argento"),
+    giochi = listOf("Gioco di prova", "Corsa inventata", "Avventura finta").map { GiocoPs5(it, it) },
+    luci = LucePs5.entries,
+    luce = LucePs5.BLU,
+    riposo = true,
+  )
+
 private val CASA =
   Casa(
     scene = listOf("Esco", "Rientro", "Notte").map { Scena("scene.${it.lowercase()}", it, listOf("light.divano")) },
@@ -126,28 +149,34 @@ private val CASA =
       listOf(
         Lettore("media_player.tv", "TV", "playing", "Serie di prova", "S1 E2", "serie", null, 16385, "remote.tv", Tempo(1520, 3100, Instant.now()))
       ),
+    // Spenti tutti e due: Accendi li accende, e "Riposo" spegne la console.
     console =
       Console(
         "PlayStation",
-        "on",
+        "off",
         null,
         null,
         212,
         40,
         listOf(3, 21, 88, 340),
-        UltimoGioco("Gioco di prova", "gioco"),
-        Ps5(
-          gradi = 58,
-          ventola = 32,
-          watt = 74,
-          libero = 412,
-          trofeo = Trofeo("Primo passo", "argento"),
-          giochi = listOf("Gioco di prova", "Corsa inventata", "Avventura finta").map { GiocoPs5(it, it) },
-          luci = LucePs5.entries,
-          luce = LucePs5.BLU,
-          riposo = true,
+        listOf(
+          UltimoGioco("Gioco di prova", "gioco", 150, LocalDate.now().minusDays(1)),
+          UltimoGioco("Corsa inventata", "corsa", 45, LocalDate.now().minusDays(3)),
+          UltimoGioco("Avventura finta", "avventura", 210, LocalDate.now().minusDays(9)),
         ),
       ),
+    pc =
+      ConsolePc(
+        "spenta",
+        9200,
+        listOf(
+          GiocoPc("Regno di carta", 7260, Instant.now().minusSeconds(86_400), "regno"),
+          GiocoPc("Stazione zero", 1310, Instant.now().minusSeconds(4 * 86_400), "stazione"),
+          GiocoPc("Piccola fattoria", 630, Instant.now().minusSeconds(12 * 86_400), "fattoria"),
+        ),
+      ),
+    accendePs5 = "script.accendi_ps5",
+    accendePc = "script.accendi_pc",
     riproduceSu = "media_player.tv",
     consumi =
       listOf(

@@ -272,7 +272,7 @@ fun SchermataCasa(
     Sopra(onChiudi = { comandi.riposoDaConfermare = false }) {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         BasicText("Metto a riposo la PlayStation?", style = titolo(26.sp))
-        BasicText("Da qui non si riaccende: serve il controller", style = testo(17.sp, Colori.tenue))
+        BasicText(if (casa.accendePs5 != null) "Poi la riaccendi da qui" else "Da qui non si riaccende: serve il controller", style = testo(17.sp, Colori.tenue))
       }
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
         Pulsante("Annulla", { comandi.riposoDaConfermare = false }, Modifier.weight(1f))

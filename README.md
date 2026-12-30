@@ -68,8 +68,14 @@ scongelato o preparato prima sono le azioni scritte nelle sue ricette.
 Misure e comandi della PlayStation vengono da ps5-homeassistant, che gira sulla
 console (nel repo `ron1n`, `infra/mqtt`): si vede e si comanda solo quello che la
 console offre. "Avvia un gioco" vuole ShadowMountPlus e nessun gioco in corso, la luce
-vuole ps5-signal, "Riposo" vuole `power_actions` a `true`. Da spenta o a riposo la
-console non si può accendere dal pannello.
+vuole ps5-signal, "Riposo" vuole `power_actions` a `true`.
+
+Gli ultimi sei giochi della PlayStation li ricorda il tablet: le ore sono quelle
+dell'ultima partita, perché la console non dice il totale. Quelle del PC sono in tutto.
+
+"Accendi" compare sulle carte di PlayStation e PC quando sono spenti e in Home
+Assistant ci sono `script.accendi_ps5` e `script.accendi_pc`, dal repo `ron1n`, in
+`infra/homeassistant`. La PlayStation si sveglia dal riposo, non da spenta.
 
 Copertine e locandine si salvano nella memoria privata dell'app e fanno da sfondo
 sfocato alle loro carte, anche quando il dispositivo è spento.

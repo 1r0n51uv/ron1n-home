@@ -31,6 +31,13 @@ class SfondoTest {
   }
 
   @Test
+  fun `pochi punti di luce non contano in uno sfondo nitido`() {
+    val punti = IntArray(100) { if (it == 7) 0xFFFFFFFF.toInt() else 0xFF303030.toInt() }
+    assertEquals(Color.White, estremi(punti, 0f).second)
+    assertEquals(Color(0xFF303030), estremi(punti, 0.03f).second)
+  }
+
+  @Test
   fun `una locandina riempie una carta larga e una alta senza deformarsi`() {
     assertEquals(48 to 24, ritaglio(48, 72, 2f))
     assertEquals(36 to 72, ritaglio(48, 72, 0.5f))

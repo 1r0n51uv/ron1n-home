@@ -1,6 +1,10 @@
 package space.ron1n.home.casa
 
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -15,8 +19,18 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** L'ultimo gioco visto sulla PlayStation: resta quando è spenta o non risponde. */
-data class UltimoGioco(val titolo: String, val copertina: String?)
+/** Un gioco visto sulla PlayStation: resta quando è spenta o non risponde. */
+data class UltimoGioco(
+  val titolo: String,
+  val copertina: String?,
+  /** Quanto è durata l'ultima partita: le ore in tutto la console non le dice. */
+  val minuti: Int = 0,
+  /** L'ultimo giorno in cui è stato visto in corso. */
+  val giorno: LocalDate? = null,
+  val codice: String? = null,
+)
+
+private const val RECENTI = 6
 
 data class GiocoPc(val titolo: String, val minuti: Int, val ultima: Instant?, val copertina: String?)
 
@@ -59,25 +73,43 @@ fun ore(minuti: Int): String? =
     else -> "${minuti / 60} h"
   }
 
-fun ConsolePc.descrizione(): String =
-  listOfNotNull(
-      when (stato) {
-        "in_gioco" -> "In gioco"
-        "aperta" -> "Acceso"
-        else -> "Spento"
-      },
-      giochi.firstOrNull()?.let { ore(it.minuti) },
-    )
-    .joinToString(" · ")
+private val GIORNO = DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN)
+
+private fun quando(giorno: LocalDate, oggi: LocalDate) =
+  when (giorno) {
+    oggi -> "oggi"
+    oggi.minusDays(1) -> "ieri"
+    else -> giorno.format(GIORNO)
+  }
+
+private fun giocato(minuti: Int, giorno: LocalDate?, oggi: LocalDate) = listOfNotNull(ore(minuti), giorno?.let { quando(it, oggi) }).joinToString(" · ").ifEmpty { null }
+
+/** "2,5 h · ieri": quanto è durata l'ultima partita e quando; null se non si sa. */
+fun UltimoGioco.giocato(oggi: LocalDate): String? = giocato(minuti, giorno, oggi)
+
+/** "120 h · 28 dic": le ore in tutto e l'ultima volta. */
+fun GiocoPc.giocato(oggi: LocalDate): String? = giocato(minuti, ultima?.atZone(ZoneId.systemDefault())?.toLocalDate(), oggi)
+
+val ConsolePc.acceso
+  get() = stato == "in_gioco" || stato == "aperta"
+
+fun ConsolePc.statoBreve(): String =
+  when (stato) {
+    "in_gioco" -> "In gioco"
+    "aperta" -> "Acceso"
+    else -> "Spento"
+  }
+
+fun ConsolePc.descrizione(): String = listOfNotNull(statoBreve(), giochi.firstOrNull()?.let { ore(it.minuti) }).joinToString(" · ")
 
 /**
  * Console e PC spenti o irraggiungibili tengono le ultime notizie di [prima]:
  * gioco, copertina, livello, trofei e ore. PlayStation Network spesso non
  * risponde per decine di minuti, e a console spenta non dice più il gioco.
  */
-fun Casa.ricordando(prima: Casa): Casa =
+fun Casa.ricordando(prima: Casa, adesso: Instant = Instant.now()): Casa =
   copy(
-    console = console?.ricordando(prima.console),
+    console = console?.ricordando(prima.console, adesso) ?: prima.console?.copy(stato = "unavailable", gioco = null, ps5 = null),
     pc = pc?.ricordando(prima.pc) ?: prima.pc?.spento(),
     ultimoVisto = lettori.firstNotNullOfOrNull { it.daRicordare() } ?: prima.ultimoVisto,
   )
@@ -88,12 +120,23 @@ private fun Lettore.daRicordare(): UltimoVisto? {
 }
 
 /** Le immagini da tenere sul tablet, anche se nessuno sta guardando la carta che le mostra. */
-fun Casa.copertine(): List<String> = listOfNotNull(ultimoVisto?.copertina, console?.ultimo?.copertina) + pc?.giochi.orEmpty().mapNotNull { it.copertina } + pasti?.foto().orEmpty()
+fun Casa.copertine(): List<String> = listOfNotNull(ultimoVisto?.copertina) + console?.recenti.orEmpty().mapNotNull { it.copertina } + pc?.giochi.orEmpty().mapNotNull { it.copertina } + pasti?.foto().orEmpty()
 
-private fun Console.ricordando(prima: Console?): Console {
-  // Il gioco di adesso, con la copertina di prima se per un attimo manca.
-  val ora = gioco?.let { UltimoGioco(it, copertina ?: prima?.ultimo?.takeIf { p -> p.titolo == it }?.copertina) }
-  if (prima == null) return copy(ultimo = ora)
+private fun Console.ricordando(prima: Console?, adesso: Instant): Console {
+  // Il gioco di adesso, con quello che si sapeva se per un attimo manca.
+  val ora = gioco?.let { titolo ->
+    val gia = prima?.recenti?.firstOrNull { it.titolo == titolo }
+    UltimoGioco(
+      titolo,
+      copertina ?: gia?.copertina,
+      ps5?.da?.let { Duration.between(it, adesso).toMinutes().toInt().coerceAtLeast(0) } ?: gia?.minuti ?: 0,
+      adesso.atZone(ZoneId.systemDefault()).toLocalDate(),
+      ps5?.codice ?: gia?.codice,
+    )
+  }
+  if (prima == null) return if (ora != null) copy(recenti = listOf(ora)) else this
+  // Lo stesso gioco può arrivare prima con il codice e poi con il titolo.
+  val altri = prima.recenti.filter { it.titolo != ora?.titolo && (it.codice == null || it.codice != ora?.codice) }
   return copy(
     // Uno stato di prima vale ancora, tranne un gioco, che potrebbe essere finito.
     stato = if (!raggiungibile && prima.gioco == null) prima.stato else stato,
@@ -101,7 +144,7 @@ private fun Console.ricordando(prima: Console?): Console {
     livello = livello ?: prima.livello,
     progresso = progresso ?: prima.progresso,
     trofei = trofei.ifEmpty { prima.trofei },
-    ultimo = ora ?: prima.ultimo,
+    recenti = (listOfNotNull(ora) + altri).take(RECENTI).ifEmpty { recenti },
   )
 }
 
@@ -119,8 +162,15 @@ fun Casa.scriviRicordo(): String =
           put("livello", c.livello)
           put("progresso", c.progresso)
           putJsonArray("trofei") { c.trofei.forEach { add(it) } }
-          put("titolo", c.ultimo?.titolo)
-          put("copertina", c.ultimo?.copertina)
+          putJsonArray("recenti") {
+            for (g in c.recenti) addJsonObject {
+              put("titolo", g.titolo)
+              put("copertina", g.copertina)
+              put("minuti", g.minuti)
+              put("giorno", g.giorno?.toString())
+              put("codice", g.codice)
+            }
+          }
         }
       }
       pc?.let { p ->
@@ -161,13 +211,23 @@ fun leggiRicordo(testo: String?): Casa {
           c.intero("livello"),
           c.intero("progresso"),
           (c["trofei"] as? JsonArray).orEmpty().mapNotNull { it.testo()?.toIntOrNull() },
-          c.testo("titolo")?.let { UltimoGioco(it, c.testo("copertina")) },
+          // Fino alla 0.13 se ne ricordava uno solo, senza l'elenco.
+          (c["recenti"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::recente) } ?: listOfNotNull(recente(c)),
         )
       },
     pc = dati.oggetto("pc")?.let { pc("spenta", it) },
     ultimoVisto = dati.oggetto("visto")?.let(::visto),
   )
 }
+
+private fun recente(g: JsonObject): UltimoGioco? =
+  UltimoGioco(
+    g.testo("titolo") ?: return null,
+    g.testo("copertina"),
+    g.intero("minuti") ?: 0,
+    g.testo("giorno")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+    g.testo("codice"),
+  )
 
 private fun visto(v: JsonObject): UltimoVisto? {
   return UltimoVisto(v.testo("id") ?: return null, v.testo("nome") ?: return null, v.testo("titolo") ?: return null, v.testo("sotto"), v.testo("copertina") ?: return null)

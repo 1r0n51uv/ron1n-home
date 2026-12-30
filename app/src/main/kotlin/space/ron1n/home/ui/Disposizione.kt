@@ -27,7 +27,7 @@ enum class TipoWidget(val nome: String, val larga: Int, val alta: Int, val categ
   /** Quello che è in riproduzione e, sotto, i titoli da riprendere. */
   LETTORE("Continua a guardare", 2, 4, Categoria.MULTIMEDIA),
   CONSOLE("PlayStation", 2, 3, Categoria.MULTIMEDIA),
-  PC("Giochi del PC", 2, 2, Categoria.MULTIMEDIA),
+  PC("PC", 2, 3, Categoria.MULTIMEDIA),
   RON1NOS("ron1nOS", 2, 2, Categoria.INFORMAZIONI),
   RIFIUTI("Raccolta rifiuti", 2, 2, Categoria.INFORMAZIONI),
   PASTI("Pasti", 2, 4, Categoria.INFORMAZIONI),
