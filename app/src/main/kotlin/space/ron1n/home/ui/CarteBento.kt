@@ -57,6 +57,7 @@ import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.dati
 import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.kWh
+import space.ron1n.home.casa.misure
 import space.ron1n.home.casa.oggi
 import space.ron1n.home.casa.ore
 import space.ron1n.home.casa.problema
@@ -83,6 +84,7 @@ class DatiBento(
   val onConsumi: () -> Unit,
   val onAutomazioni: () -> Unit,
   val onNuvio: () -> Unit,
+  val onConsole: () -> Unit,
 )
 
 /** Una carta mostra quello che ci sta: in una casella l'essenziale, allargandola i dettagli. */
@@ -99,10 +101,9 @@ fun CartaBento(p: Posto, d: DatiBento, modifier: Modifier) {
     TipoWidget.ROBOT -> dispositivo()?.let { CartaRobot(p, it, d.comandi, modifier) } ?: Assente(p, modifier)
     TipoWidget.CONSUMI -> CartaConsumi(p, d, modifier)
     TipoWidget.AUTOMAZIONI -> CartaAutomazioni(p, d, modifier)
-    TipoWidget.LETTORE -> CartaLettore(p, d.casa.lettori.firstOrNull(), d, modifier)
+    TipoWidget.LETTORE -> CartaGuarda(p, d, modifier)
     TipoWidget.CONSOLE -> d.casa.console?.let { CartaConsole(p, it, d, modifier) } ?: Assente(p, modifier)
     TipoWidget.PC -> d.casa.pc?.let { CartaPc(p, it, d, modifier) } ?: Assente(p, modifier)
-    TipoWidget.NUVIO -> d.nuvio?.let { CartaNuvio(p, it, d, modifier) } ?: Assente(p, modifier)
     TipoWidget.RON1NOS -> d.casa.ron1nos?.let { CartaRon1nos(p, it, modifier) } ?: Assente(p, modifier)
   }
 }
@@ -370,23 +371,65 @@ private fun CartaAutomazioni(p: Posto, d: DatiBento, modifier: Modifier) {
 
 private fun latoCopertina(p: Posto) = if (p.alta > 2) minOf(p.alta * 108 - 170, 220).dp else 72.dp
 
+/** Quello che è in riproduzione e i titoli da riprendere. In piccolo una cosa sola, nell'ordine: quella in riproduzione, il primo titolo, l'ultima vista. */
 @Composable
-private fun CartaLettore(p: Posto, l: Lettore?, d: DatiBento, modifier: Modifier) {
+private fun CartaGuarda(p: Posto, d: DatiBento, modifier: Modifier) {
+  val l = d.casa.lettori.firstOrNull()
   val ultimo = d.casa.ultimoVisto
-  if (l == null && ultimo != null) {
-    if (p.alta > 1 && p.larga > 1) return WidgetUltimo(ultimo, d.immagine, modifier, lato = latoCopertina(p))
-    return Essenziale(
-      p,
-      R.drawable.ic_riprendi,
-      ultimo.titolo,
-      if (p.larga == 1) "Ultima riproduzione" else "${ultimo.nome} · Ultima riproduzione",
+  if (p.alta > 1 && p.larga > 1) {
+    return WidgetGuarda(
+      l,
+      ultimo,
+      d.nuvio,
+      d.comandi,
+      d.immagine,
+      d.onNuvio,
       modifier,
-      sfondo = sfondoDi(ultimo.copertina, d.immagine),
-      inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(ultimo.copertina, d.immagine, larga = 60.dp, alta = 60.dp) }) else null,
+      scorre = true,
+      colonne = p.larga / 2,
+      lato = latoCopertina(p),
+      onRiproduci = d.casa.riproduceSu?.let { tv -> { d.comandi.riproduci(it, tv) } },
     )
   }
-  if (l == null) return Essenziale(p, R.drawable.ic_riprendi, if (p.larga == 1) "Niente" else "In riproduzione", if (p.larga == 1) "In riproduzione" else "Niente per ora", modifier)
-  if (p.alta > 1 && p.larga > 1) return WidgetLettore(l, d.comandi, d.immagine, modifier, lato = latoCopertina(p))
+  val primo = (d.nuvio as? StatoNuvio.Collegato)?.titoli?.firstOrNull()
+  when {
+    l != null -> PiccolaRiproduzione(p, l, d, modifier)
+    primo != null -> PiccoloTitolo(p, primo, d, modifier)
+    ultimo != null ->
+      Essenziale(
+        p,
+        R.drawable.ic_riprendi,
+        ultimo.titolo,
+        if (p.larga == 1) "Ultima riproduzione" else "${ultimo.nome} · Ultima riproduzione",
+        modifier,
+        sfondo = sfondoDi(ultimo.copertina, d.immagine),
+        inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(ultimo.copertina, d.immagine, larga = 60.dp, alta = 60.dp) }) else null,
+      )
+    d.nuvio != null -> Essenziale(p, R.drawable.ic_tv, "Nuvio", if (d.nuvio is StatoNuvio.Collegato) "Niente a metà" else "Tocca per collegarlo", modifier, onClick = d.onNuvio)
+    else -> Essenziale(p, R.drawable.ic_riprendi, if (p.larga == 1) "Niente" else "In riproduzione", if (p.larga == 1) "In riproduzione" else "Niente per ora", modifier)
+  }
+}
+
+@Composable
+private fun PiccoloTitolo(p: Posto, t: Titolo, d: DatiBento, modifier: Modifier) {
+  Essenziale(
+    p,
+    R.drawable.ic_tv,
+    t.nome,
+    t.dettaglio,
+    modifier,
+    sfondo = sfondoDi(t.locandina, d.immagine),
+    onClick = d.onNuvio,
+    inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(t.locandina, d.immagine, larga = 44.dp, alta = 64.dp) }) else null,
+  ) {
+    val tv = d.casa.riproduceSu
+    if (tv != null && t.riproducibile) Tondo(R.drawable.ic_riprendi, "Riprendi ${t.nome} sulla TV", lato = 52.dp) { d.comandi.riproduci(t, tv) }
+    else BasicText("${t.percento}%", style = numeri(18.sp))
+  }
+}
+
+@Composable
+private fun PiccolaRiproduzione(p: Posto, l: Lettore, d: DatiBento, modifier: Modifier) {
   val puoPausa = l.sa(Funzione.PAUSA) || l.sa(Funzione.RIPRENDI)
   val pausa = { d.comandi.manda(l.nome, l.id, "media_player", if (l.suona) "media_pause" else "media_play") }
   val segno = if (l.suona) R.drawable.ic_pausa else R.drawable.ic_riprendi
@@ -408,11 +451,13 @@ private fun CartaLettore(p: Posto, l: Lettore?, d: DatiBento, modifier: Modifier
 
 @Composable
 private fun CartaConsole(p: Posto, c: Console, d: DatiBento, modifier: Modifier) {
-  if (p.alta > 1 && p.larga > 1) return WidgetConsole(c, d.immagine, modifier, scorre = true, trofei = p.alta > 2 || p.larga > 3)
+  if (p.alta > 1 && p.larga > 1) return WidgetConsole(c, d.comandi, d.immagine, d.onConsole, modifier, scorre = true, trofei = p.alta > 2 || p.larga > 3, misure = if (p.larga > 3) 5 else 3)
   val gioco = c.gioco ?: c.ultimo?.titolo
   val copertina = c.ultimo?.copertina ?: c.copertina
-  Essenziale(p, R.drawable.ic_console, gioco ?: c.nome, c.descrizione(), modifier, sfondo = sfondoDi(copertina, d.immagine), inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null) {
-    if (c.livello != null && p.larga > 2) BasicText("Livello ${c.livello}", style = testo(15.sp, Colori.tenue))
+  Essenziale(p, R.drawable.ic_console, gioco ?: c.nome, c.descrizione(adesso().toInstant()), modifier, sfondo = sfondoDi(copertina, d.immagine), onClick = d.onConsole.takeIf { c.ps5 != null }, inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null) {
+    val misure = c.ps5?.misure().orEmpty().take(2)
+    if (misure.isNotEmpty()) BasicText(misure.joinToString(" · ") { it.second }, style = numeri(16.sp))
+    else if (c.livello != null && p.larga > 2) BasicText("Livello ${c.livello}", style = testo(15.sp, Colori.tenue))
   }
 }
 
@@ -421,26 +466,6 @@ private fun CartaPc(p: Posto, pc: ConsolePc, d: DatiBento, modifier: Modifier) {
   if (p.alta > 1 && p.larga > 1) return WidgetPc(pc, d.immagine, modifier, scorre = true, altri = (p.alta * 7 / 4 - 2).coerceAtLeast(1))
   val primo = pc.giochi.firstOrNull()
   Essenziale(p, R.drawable.ic_console, primo?.titolo ?: "PC", pc.descrizione(), modifier, sfondo = sfondoDi(primo?.copertina, d.immagine), inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(primo?.copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null)
-}
-
-@Composable
-private fun CartaNuvio(p: Posto, stato: StatoNuvio, d: DatiBento, modifier: Modifier) {
-  if (p.alta > 1 && p.larga > 1) return WidgetNuvio(stato, d.immagine, d.onNuvio, modifier, scorre = true, onRiproduci = d.casa.riproduceSu?.let { tv -> { d.comandi.riproduci(it, tv) } })
-  val primo = (stato as? StatoNuvio.Collegato)?.titoli?.firstOrNull()
-  Essenziale(
-    p,
-    R.drawable.ic_tv,
-    primo?.nome ?: "Nuvio",
-    primo?.dettaglio ?: if (stato is StatoNuvio.Collegato) "Niente a metà" else "Tocca per collegarlo",
-    modifier,
-    sfondo = sfondoDi(primo?.locandina, d.immagine),
-    onClick = d.onNuvio,
-    inizio = if (primo != null && (p.larga > 1 || p.alta > 1)) ({ Copertina(primo.locandina, d.immagine, larga = 44.dp, alta = 64.dp) }) else null,
-  ) {
-    val tv = d.casa.riproduceSu
-    if (primo != null && tv != null && primo.riproducibile) Tondo(R.drawable.ic_riprendi, "Riprendi ${primo.nome} sulla TV", lato = 52.dp) { d.comandi.riproduci(primo, tv) }
-    else if (primo != null) BasicText("${primo.percento}%", style = numeri(18.sp))
-  }
 }
 
 @Composable

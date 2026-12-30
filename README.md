@@ -41,9 +41,10 @@ La release viene firmata se c'è `keystore.properties` (non versionato) con
 `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Senza, l'APK esce
 non firmato e Android non lo installa.
 
-Per il widget "Continua a guardare" servono in `local.properties` (non
+La carta "Continua a guardare" tiene insieme quello che è in riproduzione, in alto con i
+suoi comandi, e i titoli di Nuvio lasciati a metà. Per questi servono in `local.properties` (non
 versionato) `NUVIO_URL` e `NUVIO_CHIAVE`, l'indirizzo e la chiave pubblica del
-servizio di Nuvio. Senza, l'app funziona e il widget non compare. L'account si
+servizio di Nuvio. Senza, l'app funziona e la carta mostra solo la riproduzione. L'account si
 collega dal tablet con un codice; nomi e locandine vengono da Cinemeta.
 
 Per far chiedere conferma prima di spegnere un dispositivo, per esempio la presa
@@ -58,6 +59,12 @@ guardare" sulla TV vengono da [ron1n tvOS](https://github.com/1r0n51uv/ron1n-tvO
 attraverso `sensor.tv_in_onda` e `script.tv_riproduci` di Home Assistant: si
 installano dal repo `ron1n`, in `infra/homeassistant`. Delle altre app della TV si
 vede solo il nome.
+
+Misure e comandi della PlayStation vengono da ps5-homeassistant, che gira sulla
+console (nel repo `ron1n`, `infra/mqtt`): si vede e si comanda solo quello che la
+console offre. "Avvia un gioco" vuole ShadowMountPlus e nessun gioco in corso, la luce
+vuole ps5-signal, "Riposo" vuole `power_actions` a `true`. Da spenta o a riposo la
+console non si può accendere dal pannello.
 
 Copertine e locandine si salvano nella memoria privata dell'app e fanno da sfondo
 sfocato alle loro carte, anche quando il dispositivo è spento.

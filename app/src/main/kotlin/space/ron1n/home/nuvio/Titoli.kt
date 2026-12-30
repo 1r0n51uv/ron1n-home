@@ -8,11 +8,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.put
+import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.oggetto
 import space.ron1n.home.casa.testo
 
 /** Quanti titoli si mostrano, e quindi per quanti si chiedono nome e locandina. */
-const val MAX_TITOLI = 3
+const val MAX_TITOLI = 6
 
 /** Oltre il 90% un titolo è finito, come in Nuvio. */
 private const val FINITO = 0.9
@@ -116,6 +117,9 @@ internal fun titolo(v: Visione, scheda: Scheda?): Titolo {
     (v.posizione * 100 / v.durata).toInt(),
   )
 }
+
+/** Quello che è già in riproduzione sta in alto, con i suoi comandi: qui sarebbe un doppione. */
+fun List<Titolo>.senza(l: Lettore?): List<Titolo> = filterNot { it.nome.equals(l?.titolo, ignoreCase = true) }
 
 /** I titoli che restano sul tablet, da mostrare finché Nuvio non risponde. */
 fun List<Titolo>.scrivi(): String =

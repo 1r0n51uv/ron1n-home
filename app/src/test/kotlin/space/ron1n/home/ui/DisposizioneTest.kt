@@ -43,8 +43,8 @@ class DisposizioneTest {
     val sua = predefinita(piena, conNuvio = true)
     assertTrue(senzaSovrapposizioni(sua))
     assertTrue(sua.righe <= 7)
-    assertTrue(sua.map { it.tipo }.containsAll(listOf(TipoWidget.CONSUMI, TipoWidget.CONSOLE, TipoWidget.NUVIO, TipoWidget.AUTOMAZIONI)))
-    assertFalse(griglia.any { it.tipo in setOf(TipoWidget.CONSUMI, TipoWidget.CONSOLE, TipoWidget.NUVIO) })
+    assertTrue(sua.map { it.tipo }.containsAll(listOf(TipoWidget.CONSUMI, TipoWidget.CONSOLE, TipoWidget.LETTORE, TipoWidget.AUTOMAZIONI)))
+    assertFalse(griglia.any { it.tipo in setOf(TipoWidget.CONSUMI, TipoWidget.CONSOLE, TipoWidget.LETTORE) })
   }
 
   @Test
@@ -84,9 +84,22 @@ class DisposizioneTest {
   }
 
   @Test
+  fun `le due carte di prima diventano una, senza muovere le altre`() {
+    fun unite(testo: String) = leggiGriglia(testo).also { assertTrue(senzaSovrapposizioni(it)) }
+    // Una sotto l'altra: prende il posto di entrambe.
+    assertEquals("ORA 0 0 2 2\nLETTORE 4 0 2 4", unite("ORA 0 0 2 2\nLETTORE 4 0 2 2\nNUVIO 4 2 2 2").scrivi())
+    // Sotto c'è altro: scende solo fin dove c'è posto.
+    assertEquals("LETTORE 0 0 2 3\nORA 0 3 2 2", unite("LETTORE 0 0 2 2\nNUVIO 2 0 2 2\nORA 0 3 2 2").scrivi())
+    // Resta la più grande, dov'era.
+    assertEquals("LETTORE 2 1 3 4", unite("LETTORE 0 0 1 1\nNUVIO 2 1 3 3").scrivi())
+    // Da sola tiene posto e misura.
+    assertEquals("LETTORE 1 1 2 2", unite("NUVIO 1 1 2 2").scrivi())
+  }
+
+  @Test
   fun `da aggiungere c'è solo quello che manca, per sezione`() {
-    val carte = daAggiungere(griglia, casa, conNuvio = false)
-    // Ora, meteo, scene, robot e dispositivi ci sono già; console, PC, Nuvio e ron1nOS non esistono.
+    val carte = daAggiungere(griglia, casa)
+    // Ora, meteo, scene, robot e dispositivi ci sono già; console, PC e ron1nOS non esistono.
     assertEquals(
       mapOf(
         Categoria.INFORMAZIONI to listOf(TipoWidget.CONSUMI),
@@ -95,16 +108,15 @@ class DisposizioneTest {
       ),
       carte.mapValues { (_, sue) -> sue.map { it.tipo } },
     )
-    assertEquals(TipoWidget.NUVIO, daAggiungere(griglia, casa, conNuvio = true).getValue(Categoria.MULTIMEDIA).last().tipo)
   }
 
   @Test
   fun `da aggiungere i dispositivi sono uno per carta e le sezioni in ordine`() {
-    val carte = daAggiungere(emptyList(), casa, conNuvio = false)
+    val carte = daAggiungere(emptyList(), casa)
     assertEquals(Categoria.entries, carte.keys.toList())
     assertEquals(listOf("light.a", "switch.b", "vacuum.r"), carte.getValue(Categoria.DISPOSITIVI).map { it.cosa })
     val tutte = carte.values.flatten().fold(emptyList<Posto>()) { g, p -> g.aggiungi(p.tipo, p.cosa) }
     assertTrue(senzaSovrapposizioni(tutte))
-    assertTrue(daAggiungere(tutte, casa, conNuvio = false).isEmpty())
+    assertTrue(daAggiungere(tutte, casa).isEmpty())
   }
 }
