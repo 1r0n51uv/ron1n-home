@@ -41,12 +41,13 @@ import space.ron1n.home.Impostazioni
 import space.ron1n.home.Principale
 import space.ron1n.home.R
 import space.ron1n.home.casa.Casa
-import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.ComandoPs5
+import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Meteo
 import space.ron1n.home.casa.Rete
 import space.ron1n.home.casa.Storico
+import space.ron1n.home.casa.acceso
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.descrizione
 import space.ron1n.home.casa.oggi
@@ -114,6 +115,7 @@ fun SchermataCasa(
     aggiungi = false
     comandi.daConfermare = null
     comandi.ps5DaConfermare = null
+    comandi.pcDaSpegnere = false
   }
   val apri = { d: Dispositivo -> aperta = d.id }
   val vaiAllaStanza = { s: String ->
@@ -286,6 +288,18 @@ fun SchermataCasa(
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
         Pulsante("Annulla", { comandi.ps5DaConfermare = null }, Modifier.weight(1f))
         Pulsante(c.nome, { comandi.confermaPs5(id) }, Modifier.weight(1f), primario = true)
+      }
+    }
+  }
+  casa.spegnePc?.takeIf { comandi.pcDaSpegnere && casa.pc?.acceso == true }?.let { pulsante ->
+    Sopra(onChiudi = { comandi.pcDaSpegnere = false }) {
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicText("Spengo il PC?", style = titolo(26.sp))
+        BasicText("Si spegne dopo 30 secondi, anche con un gioco aperto", style = testo(17.sp, Colori.tenue))
+      }
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+        Pulsante("Annulla", { comandi.pcDaSpegnere = false }, Modifier.weight(1f))
+        Pulsante("Spegni", { comandi.spegniPc(pulsante) }, Modifier.weight(1f), primario = true)
       }
     }
   }

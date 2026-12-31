@@ -128,8 +128,8 @@ private fun Lettore.daRicordare(): UltimoVisto? {
 fun Casa.copertine(): List<String> = listOfNotNull(ultimoVisto?.copertina) + console?.recenti.orEmpty().mapNotNull { it.copertina } + pc?.giochi.orEmpty().mapNotNull { it.copertina } + pasti?.foto().orEmpty()
 
 private fun Console.ricordando(prima: Console?, adesso: Instant): Console {
-  // Un gioco visto senza nome lo prende appena la console lo dice.
-  val visti = prima?.recenti.orEmpty().map { g -> if (g.titolo == SENZA_NOME) g.copy(titolo = ps5?.nome(g.codice) ?: SENZA_NOME) else g }
+  // Un gioco visto senza nome lo prende dall'elenco della console, anche spenta.
+  val visti = prima?.recenti.orEmpty().map { g -> if (g.titolo == SENZA_NOME) g.copy(titolo = nomi[g.codice] ?: SENZA_NOME) else g }
   // Il gioco di adesso, con quello che si sapeva se per un attimo manca.
   val ora = gioco?.let { detto ->
     val gia = visti.firstOrNull { it.codice != null && it.codice == ps5?.codice } ?: visti.firstOrNull { it.titolo == detto && detto != SENZA_NOME }

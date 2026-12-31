@@ -109,10 +109,22 @@ class GiochiTest {
     val ignoti = gioca(SENZA_NOME, "PPSA00003").ricordando(gioca(SENZA_NOME, "PPSA00002").ricordando(uno, ADESSO), ADESSO)
     assertEquals(listOf("PPSA00003", "PPSA00002", "PPSA00001"), ignoti.console!!.recenti.map { it.codice })
     // Il nome arriva poi dall'elenco della console, anche a gioco chiuso.
-    val elenco = listOf(GiocoPs5("Due", "Due (PPSA00002)"))
-    val chiuso = Casa(console = spenta.copy(stato = "on", ps5 = Ps5(giochi = elenco))).ricordando(ignoti, ADESSO).console!!
+    val chiuso = Casa(console = spenta.copy(stato = "on", nomi = mapOf("PPSA00002" to "Due"))).ricordando(ignoti, ADESSO).console!!
     assertNull(chiuso.gioco)
     assertEquals(listOf(SENZA_NOME, "Due", "Uno"), chiuso.recenti.map { it.titolo })
+  }
+
+  @Test
+  fun `un gioco salvato senza nome lo ritrova anche a console spenta`() {
+    val ricordo = leggiRicordo("""{"console":{"nome":"PS5","trofei":[],"recenti":[{"titolo":"PPSA00001","minuti":3,"codice":"PPSA00001"}]}}""")
+    val spenta =
+      con(
+        """"binary_sensor.ps5_ps5_exporter":{"s":"unavailable","a":{}},"sensor.ps5_game":{"s":"unavailable","a":{}},"button.ps5_start_game":{"s":"unavailable","a":{}},
+        "select.ps5_game_to_start":{"s":"unavailable","a":{"options":["Uno (Remake) (PPSA00001)","PPSA00002 (PPSA00002)"]}}""",
+      )
+    assertEquals(mapOf("PPSA00001" to "Uno (Remake)"), spenta.console!!.nomi)
+    assertNull(spenta.console.ps5)
+    assertEquals("Uno (Remake)", spenta.ricordando(ricordo, ADESSO).console!!.ultimo!!.titolo)
   }
 
   @Test
@@ -133,6 +145,9 @@ class GiochiTest {
     val con = con(""""script.accendi_ps5":{"s":"off","a":{}},"script.accendi_pc":{"s":"unavailable","a":{}}""")
     assertEquals("script.accendi_ps5", con.accendePs5)
     assertNull(con.accendePc)
+    assertNull(con.spegnePc)
+    // Un pulsante mai premuto è `unknown`.
+    assertEquals("input_button.c0n50le_spegni_pc", con(""""input_button.c0n50le_spegni_pc":{"s":"unknown","a":{}}""").spegnePc)
     assertTrue(inGioco.pc!!.acceso)
     assertFalse(inGioco.pc.copy(stato = "spenta").acceso)
   }

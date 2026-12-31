@@ -215,12 +215,13 @@ private fun ComandiTv(l: Lettore, comandi: Comandi, puoPausa: Boolean, manda: (S
 
 /**
  * I giochi del PC con le ore di ognuno: quello in corso o l'ultimo in grande, poi i precedenti. Da spento restano,
- * e [accende] è lo script che lo accende. [basso] vuol dire che sotto la testa c'è poco posto.
+ * e [accende] e [spegne] sono lo script e il pulsante che lo comandano. [basso] vuol dire che sotto la testa c'è poco posto.
  */
 @Composable
 fun WidgetPc(
   pc: ConsolePc,
   accende: String?,
+  spegne: String?,
   comandi: Comandi,
   immagine: suspend (String) -> ByteArray?,
   modifier: Modifier = Modifier,
@@ -231,11 +232,14 @@ fun WidgetPc(
   val primo = pc.giochi.firstOrNull()
   val oggi = adesso().toLocalDate()
   val script = accende?.takeIf { !pc.acceso }
+  val pulsante = spegne?.takeIf { pc.acceso }
   Scheda(modifier, scorre, sfondo = sfondoDi(primo?.copertina, immagine, nitido = true), spazio = 12.dp) {
     TestaGioco("PC", pc.statoBreve(), primo?.titolo, primo?.giocato(oggi), primo?.copertina, immagine) {
       if (basso && script != null) TondoAccendi("PC", script, comandi)
+      if (basso && pulsante != null) TondoSpegni("PC", comandi.inCorso(pulsante)) { comandi.pcDaSpegnere = true }
     }
     if (!basso && script != null) PillolaAccendi("PC", script, comandi)
+    if (!basso && pulsante != null) Pillola(R.drawable.ic_accendi, if (comandi.inCorso(pulsante)) "Si spegne" else "Spegni") { if (!comandi.inCorso(pulsante)) comandi.pcDaSpegnere = true }
     for (g in pc.giochi.drop(1).take(altri)) RigaGioco(g.titolo, g.giocato(oggi), g.copertina, immagine)
   }
 }
@@ -267,10 +271,13 @@ fun WidgetConsole(
     }
     if (!basso && script != null) PillolaAccendi(console.nome, script, comandi)
     if (ps5 != null) Misure(ps5.misure().take(misure))
-    if (ps5 != null && (ps5.puoAvviare || ps5.riposo)) {
+    if (ps5 != null && (ps5.puoAvviare || ps5.comandi.isNotEmpty())) {
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        if (ps5.puoAvviare) Pillola(R.drawable.ic_riprendi, "Avvia un gioco", onApri)
+        if (ComandoPs5.SPEGNI in ps5.comandi) Pillola(R.drawable.ic_accendi, "Spegni") { comandi.ps5DaConfermare = ComandoPs5.SPEGNI }
+        if (ps5.puoAvviare && ps5.comandi.isEmpty()) Pillola(R.drawable.ic_riprendi, "Avvia un gioco", onApri)
         if (ps5.riposo) Pillola(R.drawable.ic_notte, "Riposo") { comandi.ps5DaConfermare = ComandoPs5.RIPOSO }
+        // Accanto agli altri due la scritta non ci sta.
+        if (ps5.puoAvviare && ps5.comandi.isNotEmpty()) Tondo(R.drawable.ic_riprendi, "Avvia un gioco", lato = 48.dp, onClick = onApri)
       }
     }
     for (g in console.recenti.drop(1).take(altri)) {
@@ -337,6 +344,13 @@ fun TondoAccendi(nome: String, script: String, comandi: Comandi) =
   Box(contentAlignment = Alignment.Center) {
     Tondo(R.drawable.ic_accendi, "Accendi $nome", lato = 48.dp) { comandi.accendi(nome, script) }
     if (comandi.inCorso(script)) Caricamento(Colori.testo, Modifier.matchParentSize())
+  }
+
+@Composable
+fun TondoSpegni(nome: String, inCorso: Boolean, onClick: () -> Unit) =
+  Box(contentAlignment = Alignment.Center) {
+    Tondo(R.drawable.ic_accendi, "Spegni $nome", lato = 48.dp) { if (!inCorso) onClick() }
+    if (inCorso) Caricamento(Colori.testo, Modifier.matchParentSize())
   }
 
 /** Numeri in fila, ognuno con il suo nome sotto. */
