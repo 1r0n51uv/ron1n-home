@@ -109,13 +109,13 @@ fun PaginaCasa(
         if (casa.lettori.isNotEmpty()) guarda()
         for (l in casa.lettori.drop(1)) WidgetLettore(l, comandi, immagine)
         casa.console?.takeIf { it.gioco != null }?.let { WidgetConsole(it, casa.accendePs5, comandi, immagine, onConsole) }
-        casa.pc?.takeIf { it.inGioco }?.let { WidgetPc(it, casa.accendePc, comandi, immagine) }
+        casa.pc?.takeIf { it.inGioco }?.let { WidgetPc(it, casa.accendePc, casa.spegnePc, comandi, immagine) }
         for (r in casa.dispositivi.filter { it.tipo == Tipo.ROBOT }) WidgetRobot(r, comandi)
         if (casa.consumi.isNotEmpty()) WidgetConsumi(oggi, problemaConsumi, onConsumi)
         if (casa.automazioni.isNotEmpty()) WidgetAutomazioni(casa.automazioni, casa.sole, comandi)
         if (casa.lettori.isEmpty() && (nuvio != null || casa.ultimoVisto != null)) guarda()
         casa.console?.takeIf { it.gioco == null }?.let { WidgetConsole(it, casa.accendePs5, comandi, immagine, onConsole) }
-        casa.pc?.takeIf { !it.inGioco }?.let { WidgetPc(it, casa.accendePc, comandi, immagine) }
+        casa.pc?.takeIf { !it.inGioco }?.let { WidgetPc(it, casa.accendePc, casa.spegnePc, comandi, immagine) }
         casa.ron1nos?.let { WidgetRon1nos(it) }
       }
     }

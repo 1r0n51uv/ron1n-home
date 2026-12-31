@@ -74,7 +74,7 @@ class Dimostrazione : MainActivity() {
               in PS5.comandi.values -> c.console?.copy(stato = "off", ps5 = null)
               else -> c.console
             },
-          pc = if (id == c.accendePc) c.pc?.copy(stato = "aperta") else c.pc,
+          pc = if (id == c.accendePc) c.pc?.copy(stato = "aperta") else if (id == c.spegnePc) c.pc?.copy(stato = "spenta") else c.pc,
           lettori =
             c.lettori.map { l ->
               when {
@@ -219,6 +219,7 @@ private val CASA =
     robot = listOf(ROBOT),
     accendePs5 = "script.accendi_ps5",
     accendePc = "script.accendi_pc",
+    spegnePc = "input_button.c0n50le_spegni_pc",
     riproduceSu = "media_player.tv",
     consumi =
       listOf(

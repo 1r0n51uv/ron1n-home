@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import space.ron1n.home.casa.AzioneBase
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.ConsolePc
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.ErroreCasa
 import space.ron1n.home.casa.LavoroBase
@@ -68,6 +69,25 @@ class ComandiTest {
   }
 
   @Test
+  fun `il PC si spegne una volta sola e aspetta che si veda spento`() {
+    fun pc(stato: String) {
+      comandi.aggiorna(Casa(pc = ConsolePc(stato, 0, emptyList()), spegnePc = SPEGNI))
+      Snapshot.sendApplyNotifications()
+    }
+    pc("aperta")
+    comandi.pcDaSpegnere = true
+    comandi.spegniPc(SPEGNI)
+    comandi.spegniPc(SPEGNI)
+    assertFalse(comandi.pcDaSpegnere)
+    assertEquals(listOf("$SPEGNI null"), chiamate)
+    pc("in_gioco")
+    assertTrue(comandi.inCorso(SPEGNI))
+    pc("spenta")
+    assertFalse(comandi.inCorso(SPEGNI))
+    assertNull(comandi.avviso)
+  }
+
+  @Test
   fun `se il comando non arriva lo dice e si può riprovare`() {
     tv("unavailable")
     errore = ErroreCasa("Nessuna risposta")
@@ -108,5 +128,6 @@ class ComandiTest {
 
   private companion object {
     const val TV = "media_player.tv"
+    const val SPEGNI = "input_button.c0n50le_spegni_pc"
   }
 }

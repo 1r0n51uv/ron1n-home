@@ -2,6 +2,12 @@
 
 ## 2026-12-31
 
+- Versione 0.14.3. L'ultimo gioco della PlayStation ha il suo nome anche a console
+  spenta: lo prende dall'elenco dei giochi installati, che Home Assistant conserva
+  ([#23](https://github.com/1r0n51uv/ron1n-home/pull/23))
+- Le carte PlayStation e PC hanno il pulsante per spegnere, accanto a quello per
+  accendere. Chiedono conferma, e quello del PC compare quando in Home Assistant
+  c'è il pulsante di c0n50le ([#23](https://github.com/1r0n51uv/ron1n-home/pull/23))
 - Versione 0.14.2. La carta PlayStation non mostra più il codice PPSA al posto del
   nome: usa l'elenco dei giochi della console o il nome già visto, e se non c'è
   ancora scrive "Gioco senza nome" ([#21](https://github.com/1r0n51uv/ron1n-home/pull/21))

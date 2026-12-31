@@ -57,8 +57,12 @@ private const val ATTESA_MS = 25_000L
 // Una TV che dorme prima torna in rete e poi Home Assistant se ne accorge.
 private const val RISVEGLIO_MS = 90_000L
 
-// Una PlayStation a riposo o un PC spento devono anche farsi vivi con Home Assistant.
-private const val ACCENSIONE_MS = 180_000L
+// Una PlayStation a riposo o un PC spento devono anche farsi vivi con Home Assistant. Il PC, se è stato spento da
+// poco, aspetta prima che la sua presa si spenga: 3 minuti e poco più.
+private const val ACCENSIONE_MS = 330_000L
+
+// c0n50le aspetta 30 secondi prima di spegnere, e il suo silenzio si nota dopo 3 minuti.
+private const val SPEGNIMENTO_MS = 270_000L
 
 // Lo script chiama la TV per un minuto e mezzo e poi l'aspetta ancora (INFRA-019 nel repo `ron1n`), poi le dà qualche secondo e apre il titolo.
 private const val TV_SPENTA_MS = 180_000L
@@ -92,6 +96,7 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
     for (d in casa.dispositivi) attese[d.id]?.let { if (d.haRisposto(it)) attese -= d.id }
     if (casa.console?.accesa == true) casa.accendePs5?.let { inCorso -= it }
     if (casa.pc?.acceso == true) casa.accendePc?.let { inCorso -= it }
+    if (casa.pc?.acceso == false) casa.spegnePc?.let { inCorso -= it }
   }
 
   suspend fun scadenzaAvviso() {
@@ -147,18 +152,29 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
   }
 
   /** Accende la PlayStation o il PC con il suo [script] e aspetta che si faccia vivo ([aggiorna]). */
-  fun accendi(nome: String, script: String) {
-    if (script in inCorso) return
-    inCorso += script
+  fun accendi(nome: String, script: String) = finche(nome, script, "script", "turn_on", ACCENSIONE_MS, "non ha ancora risposto")
+
+  /** Se si sta chiedendo conferma prima di spegnere il PC. */
+  var pcDaSpegnere by mutableStateOf(false)
+
+  /** Il PC lo spegne c0n50le, quando vede premuto [pulsante]. */
+  fun spegniPc(pulsante: String) {
+    pcDaSpegnere = false
+    finche("PC", pulsante, "input_button", "press", SPEGNIMENTO_MS, "è ancora acceso, spegnilo da lì")
+  }
+
+  /** Un comando in corso finché [aggiorna] non ne vede l'effetto; se non arriva in tempo si dice [altrimenti]. */
+  private fun finche(nome: String, id: String, dominio: String, servizio: String, attesa: Long, altrimenti: String) {
+    if (id in inCorso) return
+    inCorso += id
     ambito.launch {
       try {
-        chiama("script", "turn_on", script, null)
-        withTimeoutOrNull(ACCENSIONE_MS) { snapshotFlow { script in inCorso }.first { !it } }
-          ?: run { avviso = "$nome: non ha ancora risposto" }
+        chiama(dominio, servizio, id, null)
+        withTimeoutOrNull(attesa) { snapshotFlow { id in inCorso }.first { !it } } ?: run { avviso = "$nome: $altrimenti" }
       } catch (e: ErroreCasa) {
         avviso = "$nome: ${e.message}"
       } finally {
-        inCorso -= script
+        inCorso -= id
       }
     }
   }

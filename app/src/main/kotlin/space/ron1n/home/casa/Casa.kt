@@ -157,6 +157,8 @@ data class Console(
   val recenti: List<UltimoGioco> = emptyList(),
   /** Null se la console non parla. */
   val ps5: Ps5? = null,
+  /** I giochi installati, per codice. */
+  val nomi: Map<String, String> = emptyMap(),
 ) {
   val raggiungibile
     get() = stato !in ASSENTI
@@ -200,6 +202,8 @@ data class Casa(
   /** Gli script di Home Assistant che accendono la PlayStation e il PC, se ci sono. */
   val accendePs5: String? = null,
   val accendePc: String? = null,
+  /** Il pulsante con cui c0n50le spegne il PC, se Home Assistant ce l'ha. */
+  val spegnePc: String? = null,
   /** I comandi di ogni robot. */
   val robot: List<Robot> = emptyList(),
 ) {
@@ -364,6 +368,8 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
     pasti = pasti(entita),
     accendePs5 = ACCENDI_PS5.takeIf { entita[it]?.stato !in ASSENTI + null },
     accendePc = ACCENDI_PC.takeIf { entita[it]?.stato !in ASSENTI + null },
+    // Mai premuto è `unknown`, ma c'è.
+    spegnePc = SPEGNI_PC.takeIf { entita[it]?.stato !in setOf(null, "unavailable") },
     robot = dispositivi.filter { it.tipo == Tipo.ROBOT }.mapNotNull { robot(it.id, entita, registro) },
   )
 }
@@ -373,6 +379,7 @@ private fun Entita.istante(nome: String) =
 
 private const val ACCENDI_PS5 = "script.accendi_ps5"
 private const val ACCENDI_PC = "script.accendi_pc"
+private const val SPEGNI_PC = "input_button.c0n50le_spegni_pc"
 
 internal val ASSENTI = setOf("unavailable", "unknown")
 
@@ -462,12 +469,14 @@ fun Ron1nos.scaricamenti(): String? =
     else -> listOfNotNull("$download", velocita?.let { "%.1f MB/s".format(Locale.ITALIAN, it / 1_000_000) }).joinToString(" · ")
   }
 
-private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
+private fun console(entita: Map<String, Entita>, registro: Registro): Console? = nomiPs5(entita).let { nomi -> console(entita, registro, nomi)?.copy(nomi = nomi) }
+
+private fun console(entita: Map<String, Entita>, registro: Registro, nomi: Map<String, String>): Console? {
   val rete = dallaRete(entita, registro)
   val ps5 = ps5(entita) ?: return if (entita[PS5_VIVA]?.stato == "unavailable") muta(rete) else rete
   val base = rete ?: Console("PlayStation 5", "on", null, null, null, null, emptyList())
   if (ps5.codice == null) return base.copy(stato = "on", gioco = null, copertina = null, ps5 = ps5)
-  val titolo = ps5.titolo ?: ps5.nome(ps5.codice) ?: base.gioco
+  val titolo = ps5.titolo ?: nomi[ps5.codice] ?: base.gioco
   val gioco = titolo ?: SENZA_NOME
   return base.copy(
     stato = "playing",

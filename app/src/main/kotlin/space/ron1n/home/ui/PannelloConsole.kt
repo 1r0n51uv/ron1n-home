@@ -68,6 +68,7 @@ fun PannelloConsole(console: Console, ps5: Ps5, comandi: Comandi, immagine: susp
       }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+      if (ComandoPs5.SPEGNI in ps5.comandi) Pulsante("Spegni", { comandi.ps5DaConfermare = ComandoPs5.SPEGNI }, Modifier.weight(1f))
       if (ps5.riposo) Pulsante("Riposo", { comandi.ps5DaConfermare = ComandoPs5.RIPOSO }, Modifier.weight(1f))
       Pulsante("Chiudi", onChiudi, Modifier.weight(1f))
     }

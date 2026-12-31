@@ -41,9 +41,6 @@ data class Ps5(
   val puoAvviare
     get() = codice == null && giochi.isNotEmpty()
 
-  /** Il nome del gioco [codice] secondo l'elenco di quelli da avviare. */
-  fun nome(codice: String?): String? = giochi.firstOrNull { codice != null && it.opzione.endsWith(" ($codice)") }?.nome?.takeIf { it != codice }
-
   /** Il gioco da avviare per riprendere [g], null se adesso non si può. */
   fun riprende(g: UltimoGioco): GiocoPs5? =
     if (!puoAvviare) null else giochi.firstOrNull { g.codice != null && it.opzione.endsWith(" (${g.codice})") } ?: giochi.firstOrNull { g.di(it) }
@@ -82,7 +79,16 @@ const val PS5_AVVIA = "button.ps5_start_game"
 const val PS5_LUCE = "select.ps5_light_colour"
 
 private val GRADI = mapOf("bronze" to "bronzo", "silver" to "argento", "gold" to "oro", "platinum" to "platino")
-private val CODICE = Regex(" \\([A-Z0-9]+\\)$")
+private val CODICE = Regex(" \\(([A-Z0-9]+)\\)$")
+
+private fun opzioni(e: Entita?) = (e?.attributi?.get("options") as? JsonArray).orEmpty().mapNotNull { it.testo() }
+
+/** I nomi dei giochi installati, per codice. Home Assistant tiene l'elenco anche a console spenta. */
+internal fun nomiPs5(entita: Map<String, Entita>): Map<String, String> =
+  opzioni(entita[PS5_GIOCO])
+    .mapNotNull { voce -> CODICE.find(voce)?.let { it.groupValues[1] to voce.removeRange(it.range) } }
+    .filter { (codice, nome) -> nome != codice }
+    .toMap()
 
 /** Null se la console non parla: spenta, a riposo o senza i suoi programmi. */
 internal fun ps5(entita: Map<String, Entita>): Ps5? {
@@ -92,7 +98,7 @@ internal fun ps5(entita: Map<String, Entita>): Ps5? {
   fun numero(nome: String) = stato("sensor.ps5_$nome")?.toDoubleOrNull()?.roundToInt()
   // Un pulsante mai premuto è `unknown`, ma c'è.
   fun presente(id: String) = entita[id]?.takeIf { it.stato != "unavailable" }
-  fun opzioni(id: String) = (presente(id)?.attributi?.get("options") as? JsonArray).orEmpty().mapNotNull { it.testo() }
+  fun opzioni(id: String) = opzioni(presente(id))
 
   val codice = stato("sensor.ps5_game_title_id")
   val evento = presente("event.ps5_trophy")?.attributi
