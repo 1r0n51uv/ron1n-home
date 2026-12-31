@@ -164,7 +164,7 @@ fun SchermataCasa(
     if (bento) {
       Box(Modifier.weight(1f).fillMaxHeight()) {
         PaginaBento(posti, modifica, { modifica = it }, salva) { posto, misura -> CartaBento(posto, dati, misura) }
-        val avviso = comandi.avviso ?: "Mi collego".takeIf { rete == Rete.IN_CORSO } ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA }
+        val avviso = comandi.avviso ?: comandi.annuncio ?: "Mi collego".takeIf { rete == Rete.IN_CORSO } ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA }
         if (avviso != null) {
           BasicText(avviso, Modifier.align(Alignment.TopCenter).vetro(28.dp, Colori.sopra).padding(horizontal = 28.dp, vertical = 16.dp), style = testo(20.sp, peso = FontWeight.SemiBold))
         }
@@ -194,7 +194,7 @@ fun SchermataCasa(
           pagina == Pagina.OPZIONI -> "Valgono subito"
           else -> casa.riassunto()
         },
-        comandi.avviso ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA },
+        comandi.avviso ?: comandi.annuncio ?: "Collegamento perso, riprovo da solo".takeIf { rete == Rete.PERSA },
         casa.meteo,
       ) {
         if (rete == Rete.PERSA) Pulsante("Cambia accesso", azioniTablet.cambiaAccesso)
