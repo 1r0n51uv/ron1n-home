@@ -31,23 +31,38 @@ data class Ps5(
   /** I colori della luce, solo con ps5-signal. */
   val luci: List<LucePs5> = emptyList(),
   val luce: LucePs5? = null,
-  /** Solo con `power_actions` acceso sulla console. */
-  val riposo: Boolean = false,
+  /** Quelli che la console accetta adesso, con la loro entità. Solo con `power_actions` acceso sulla console. */
+  val comandi: Map<ComandoPs5, String> = emptyMap(),
 ) {
+  val riposo
+    get() = ComandoPs5.RIPOSO in comandi
+
   /** Con un gioco in corso la console non ne avvia un altro: va prima chiuso. */
   val puoAvviare
     get() = codice == null && giochi.isNotEmpty()
 
+  /** Il nome del gioco [codice] secondo l'elenco di quelli da avviare. */
+  fun nome(codice: String?): String? = giochi.firstOrNull { codice != null && it.opzione.endsWith(" ($codice)") }?.nome?.takeIf { it != codice }
+
   /** Il gioco da avviare per riprendere [g], null se adesso non si può. */
   fun riprende(g: UltimoGioco): GiocoPs5? =
-    if (!puoAvviare) null else giochi.firstOrNull { g.codice != null && it.opzione.endsWith(" (${g.codice})") } ?: giochi.firstOrNull { it.nome == g.titolo }
+    if (!puoAvviare) null else giochi.firstOrNull { g.codice != null && it.opzione.endsWith(" (${g.codice})") } ?: giochi.firstOrNull { g.di(it) }
 }
+
+/** Vero se è lo stesso gioco, per codice o per nome. */
+internal fun UltimoGioco.di(g: GiocoPs5) = (codice != null && g.opzione.endsWith(" ($codice)")) || titolo == g.nome
 
 /** L'ultimo trofeo vinto da quando la console è accesa. */
 data class Trofeo(val nome: String, val grado: String)
 
 /** [opzione] è la voce come la vuole la console, `Nome (CODICE)`. */
 data class GiocoPs5(val nome: String, val opzione: String)
+
+/** I pulsanti della console. Home Assistant può mettere la stanza prima del nome dell'entità: conta come finisce. */
+enum class ComandoPs5(val nome: String, val fine: String) {
+  RIPOSO("Riposo", "ps5_rest_mode"),
+  SPEGNI("Spegni", "ps5_power_off"),
+}
 
 /** I colori della luce della console; [rgb] è null se decide lei. */
 enum class LucePs5(val nome: String, val opzione: String, val rgb: List<Int>?) {
@@ -65,7 +80,6 @@ internal const val PS5_VIVA = "binary_sensor.ps5_ps5_exporter"
 const val PS5_GIOCO = "select.ps5_game_to_start"
 const val PS5_AVVIA = "button.ps5_start_game"
 const val PS5_LUCE = "select.ps5_light_colour"
-const val PS5_RIPOSO = "button.ps5_rest_mode"
 
 private val GRADI = mapOf("bronze" to "bronzo", "silver" to "argento", "gold" to "oro", "platinum" to "platino")
 private val CODICE = Regex(" \\([A-Z0-9]+\\)$")
@@ -84,7 +98,7 @@ internal fun ps5(entita: Map<String, Entita>): Ps5? {
   val evento = presente("event.ps5_trophy")?.attributi
   val colori = opzioni(PS5_LUCE)
   return Ps5(
-    // Di un gioco che non conosce la console dà il codice anche come titolo.
+    // Finché non lo riconosce, anche solo dopo una riconnessione, la console dà il codice come titolo.
     titolo = stato("sensor.ps5_game")?.takeIf { codice != null && it != codice },
     codice = codice,
     // La copertina arriva un attimo dopo: finché è di un altro gioco non vale.
@@ -99,7 +113,10 @@ internal fun ps5(entita: Map<String, Entita>): Ps5? {
     giochi = if (presente(PS5_AVVIA) == null) emptyList() else opzioni(PS5_GIOCO).map { GiocoPs5(it.replace(CODICE, ""), it) }.sortedBy { it.nome.lowercase() },
     luci = LucePs5.entries.filter { it.opzione in colori },
     luce = stato(PS5_LUCE)?.let { ora -> LucePs5.entries.firstOrNull { it.opzione == ora } },
-    riposo = presente(PS5_RIPOSO) != null,
+    comandi =
+      buildMap {
+        for (c in ComandoPs5.entries) entita.keys.firstOrNull { it.startsWith("button.") && it.endsWith(c.fine) && presente(it) != null }?.let { put(c, it) }
+      },
   )
 }
 

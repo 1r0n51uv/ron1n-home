@@ -22,7 +22,7 @@ class Ps5Test {
         "sensor.ps5_frame_rate":{"s":"60","a":{}},"sensor.ps5_free_space":{"s":"412.3","a":{}},
         "event.ps5_trophy":{"s":"2026-12-30T10:00:00+00:00","a":{"event_type":"silver","trophy":"Primo passo"}},
         "select.ps5_game_to_start":{"s":"unknown","a":{"options":["Zeta (PPSA00002)","Alfa (Remake) (PPSA00001)"]}},
-        "button.ps5_start_game":{"s":"unknown","a":{}},"button.ps5_rest_mode":{"s":"unknown","a":{}},
+        "button.ps5_start_game":{"s":"unknown","a":{}},"button.ps5_rest_mode":{"s":"unknown","a":{}},"button.stanza_ps5_power_off":{"s":"unknown","a":{}},
         "select.ps5_light_colour":{"s":"Blue","a":{"options":["System","Blue","Verde"]}}}}""",
       ),
     )
@@ -39,6 +39,7 @@ class Ps5Test {
     assertEquals(listOf(LucePs5.SISTEMA, LucePs5.BLU), ps5.luci)
     assertEquals(LucePs5.BLU, ps5.luce)
     assertTrue(ps5.puoAvviare && ps5.riposo)
+    assertEquals(mapOf(ComandoPs5.RIPOSO to "button.ps5_rest_mode", ComandoPs5.SPEGNI to "button.stanza_ps5_power_off"), ps5.comandi)
     assertEquals("Accesa", c.descrizione(Instant.ofEpochSecond(9000)))
   }
 
@@ -49,6 +50,8 @@ class Ps5Test {
     assertEquals("In gioco", c.descrizione(Instant.ofEpochSecond(2030)))
     assertTrue("Fotogrammi" to "60 fps" in c.ps5!!.misure())
     assertFalse(c.ps5.puoAvviare)
+    // Se come titolo dà il codice, il nome è nell'elenco dei giochi.
+    assertEquals("Zeta", con("""{"c":{"sensor.ps5_game":{"+":{"s":"PPSA00002"}},"sensor.ps5_game_title_id":{"+":{"s":"PPSA00002"}}}}""").gioco)
   }
 
   @Test

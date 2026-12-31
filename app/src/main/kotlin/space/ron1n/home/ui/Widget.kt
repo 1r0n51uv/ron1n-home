@@ -46,6 +46,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import space.ron1n.home.R
+import space.ron1n.home.casa.ComandoPs5
 import space.ron1n.home.casa.Console
 import space.ron1n.home.casa.ConsolePc
 import space.ron1n.home.casa.Dispositivo
@@ -268,7 +269,7 @@ fun WidgetConsole(
     if (ps5 != null && (ps5.puoAvviare || ps5.riposo)) {
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         if (ps5.puoAvviare) Pillola(R.drawable.ic_riprendi, "Avvia un gioco", onApri)
-        if (ps5.riposo) Pillola(R.drawable.ic_notte, "Riposo") { comandi.riposoDaConfermare = true }
+        if (ps5.riposo) Pillola(R.drawable.ic_notte, "Riposo") { comandi.ps5DaConfermare = ComandoPs5.RIPOSO }
       }
     }
     for (g in console.recenti.drop(1).take(altri)) {
@@ -315,7 +316,7 @@ private fun TestaGioco(nome: String, stato: String?, gioco: String?, sotto: Stri
 
 /** Un gioco di prima, come i titoli di "Continua a guardare". */
 @Composable
-private fun RigaGioco(titolo: String, sotto: String?, copertina: String?, immagine: suspend (String) -> ByteArray?, azione: @Composable RowScope.() -> Unit = {}) {
+internal fun RigaGioco(titolo: String, sotto: String?, copertina: String?, immagine: suspend (String) -> ByteArray?, azione: @Composable RowScope.() -> Unit = {}) {
   Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
     Copertina(copertina, immagine, R.drawable.ic_console, larga = 48.dp, alta = 48.dp)
     Column(Modifier.weight(1f)) {

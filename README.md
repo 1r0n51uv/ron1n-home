@@ -68,7 +68,7 @@ scongelato o preparato prima sono le azioni scritte nelle sue ricette.
 Misure e comandi della PlayStation vengono da ps5-homeassistant, che gira sulla
 console (nel repo `ron1n`, `infra/mqtt`): si vede e si comanda solo quello che la
 console offre. "Avvia un gioco" vuole ShadowMountPlus e nessun gioco in corso, la luce
-vuole ps5-signal, "Riposo" vuole `power_actions` a `true`.
+vuole ps5-signal, "Riposo" e "Spegni" vogliono `power_actions` a `true`.
 
 Gli ultimi sei giochi della PlayStation li ricorda il tablet: le ore sono quelle
 dell'ultima partita, perché la console non dice il totale. Quelle del PC sono in tutto.

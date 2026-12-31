@@ -459,11 +459,12 @@ private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
   val ps5 = ps5(entita) ?: return if (entita[PS5_VIVA]?.stato == "unavailable") muta(rete) else rete
   val base = rete ?: Console("PlayStation 5", "on", null, null, null, null, emptyList())
   if (ps5.codice == null) return base.copy(stato = "on", gioco = null, copertina = null, ps5 = ps5)
-  val gioco = ps5.titolo ?: base.gioco ?: ps5.codice
+  val titolo = ps5.titolo ?: ps5.nome(ps5.codice) ?: base.gioco
+  val gioco = titolo ?: SENZA_NOME
   return base.copy(
     stato = "playing",
     gioco = gioco,
-    copertina = ps5.copertina?.di("console · $gioco") ?: base.copertina?.takeIf { base.gioco == gioco },
+    copertina = ps5.copertina?.di("console · ${titolo ?: ps5.codice}") ?: base.copertina?.takeIf { base.gioco == gioco },
     ps5 = ps5,
   )
 }

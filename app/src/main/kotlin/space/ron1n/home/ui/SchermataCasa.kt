@@ -42,6 +42,7 @@ import space.ron1n.home.Principale
 import space.ron1n.home.R
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Consumo
+import space.ron1n.home.casa.ComandoPs5
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Meteo
 import space.ron1n.home.casa.Rete
@@ -112,7 +113,7 @@ fun SchermataCasa(
     modifica = false
     aggiungi = false
     comandi.daConfermare = null
-    comandi.riposoDaConfermare = false
+    comandi.ps5DaConfermare = null
   }
   val apri = { d: Dispositivo -> aperta = d.id }
   val vaiAllaStanza = { s: String ->
@@ -268,15 +269,23 @@ fun SchermataCasa(
   val console = casa.console
   val ps5 = console?.ps5
   if (consoleAperta && console != null && ps5 != null) PannelloConsole(console, ps5, comandi, immagine) { consoleAperta = false }
-  if (comandi.riposoDaConfermare && ps5?.riposo == true) {
-    Sopra(onChiudi = { comandi.riposoDaConfermare = false }) {
+  comandi.ps5DaConfermare?.let { c -> ps5?.comandi?.get(c)?.let { c to it } }?.let { (c, id) ->
+    val spegne = c == ComandoPs5.SPEGNI
+    Sopra(onChiudi = { comandi.ps5DaConfermare = null }) {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicText("Metto a riposo la PlayStation?", style = titolo(26.sp))
-        BasicText(if (casa.accendePs5 != null) "Poi la riaccendi da qui" else "Da qui non si riaccende: serve il controller", style = testo(17.sp, Colori.tenue))
+        BasicText(if (spegne) "Spengo la PlayStation?" else "Metto a riposo la PlayStation?", style = titolo(26.sp))
+        BasicText(
+          when {
+            spegne -> "Toglie il jailbreak: per rivederla qui va rifatto"
+            casa.accendePs5 != null -> "Poi la riaccendi da qui"
+            else -> "Da qui non si riaccende: serve il controller"
+          },
+          style = testo(17.sp, Colori.tenue),
+        )
       }
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-        Pulsante("Annulla", { comandi.riposoDaConfermare = false }, Modifier.weight(1f))
-        Pulsante("Riposo", comandi::riposo, Modifier.weight(1f), primario = true)
+        Pulsante("Annulla", { comandi.ps5DaConfermare = null }, Modifier.weight(1f))
+        Pulsante(c.nome, { comandi.confermaPs5(id) }, Modifier.weight(1f), primario = true)
       }
     }
   }

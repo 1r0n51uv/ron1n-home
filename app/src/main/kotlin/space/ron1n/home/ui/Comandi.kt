@@ -22,6 +22,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.ComandoPs5
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.ErroreCasa
 import space.ron1n.home.casa.GiocoPs5
@@ -30,7 +31,6 @@ import space.ron1n.home.casa.LucePs5
 import space.ron1n.home.casa.PS5_AVVIA
 import space.ron1n.home.casa.PS5_GIOCO
 import space.ron1n.home.casa.PS5_LUCE
-import space.ron1n.home.casa.PS5_RIPOSO
 import space.ron1n.home.casa.RIPRODUCI
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Tasto
@@ -204,12 +204,12 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
 
   fun cambiaLuce(l: LucePs5) = manda("Luce della PlayStation", PS5_LUCE, "select", "select_option", opzione(l.opzione))
 
-  /** Se si sta chiedendo conferma prima di mettere a riposo la PlayStation. */
-  var riposoDaConfermare by mutableStateOf(false)
+  /** Il comando della PlayStation che si sta per mandare, finché non si risponde. */
+  var ps5DaConfermare by mutableStateOf<ComandoPs5?>(null)
 
-  fun riposo() {
-    riposoDaConfermare = false
-    manda("PlayStation", PS5_RIPOSO, "button", "press")
+  fun confermaPs5(id: String) {
+    ps5DaConfermare = null
+    manda("PlayStation", id, "button", "press")
   }
 
   private fun opzione(voce: String) = buildJsonObject { put("option", voce) }
