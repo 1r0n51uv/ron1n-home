@@ -11,10 +11,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import space.ron1n.home.casa.AzioneBase
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.ErroreCasa
+import space.ron1n.home.casa.LavoroBase
 import space.ron1n.home.casa.RIPRODUCI
+import space.ron1n.home.casa.Regolazione
+import space.ron1n.home.casa.Routine
+import space.ron1n.home.casa.SceltaRobot
 import space.ron1n.home.casa.Tipo
 import space.ron1n.home.nuvio.Titolo
 
@@ -70,6 +75,35 @@ class ComandiTest {
     assertNull(comandi.annuncio)
     assertEquals("Film: Nessuna risposta", comandi.avviso)
     assertFalse(comandi.inCorso(RIPRODUCI))
+  }
+
+  @Test
+  fun `una routine senza cloud non parte e lo dice, le altre sì`() {
+    comandi.avvia(Routine("button.a", "Studio asp", pronta = false))
+    assertTrue(chiamate.isEmpty())
+    assertEquals("Studio asp: ora non disponibile, il cloud del robot non risponde", comandi.avviso)
+    comandi.avvia(Routine("button.a", "Studio asp", pronta = true))
+    assertEquals(listOf("button.a null"), chiamate)
+    assertEquals("Studio asp: pulizia avviata", comandi.avviso)
+  }
+
+  @Test
+  fun `la base comincia solo con il robot sopra, ma si ferma sempre`() {
+    val fuori = Dispositivo("vacuum.r", "Robot", null, Tipo.ROBOT, "cleaning")
+    val lava = AzioneBase("switch.lava", LavoroBase.LAVA, inCorso = false, pronta = true)
+    comandi.lavora(lava, fuori)
+    assertTrue(chiamate.isEmpty())
+    assertEquals("Lava i panni: prima il robot deve tornare alla base", comandi.avviso)
+    comandi.lavora(lava, fuori.copy(stato = "docked"))
+    comandi.lavora(lava.copy(inCorso = true), fuori)
+    assertEquals(2, chiamate.size)
+  }
+
+  @Test
+  fun `la potenza è un comando del robot, il resto sono scelte`() {
+    comandi.regola(SceltaRobot("vacuum.r", Regolazione.ASPIRAZIONE, listOf("quiet", "max"), "quiet"), "max")
+    comandi.regola(SceltaRobot("select.acqua", Regolazione.ACQUA, listOf("off", "low"), "off"), "low")
+    assertEquals(listOf("""vacuum.r {"fan_speed":"max"}""", """select.acqua {"option":"low"}"""), chiamate)
   }
 
   private companion object {

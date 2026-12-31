@@ -21,10 +21,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import space.ron1n.home.casa.Automazione
+import space.ron1n.home.casa.AzioneBase
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.ErroreCasa
 import space.ron1n.home.casa.GiocoPs5
+import space.ron1n.home.casa.InterruttoreRobot
 import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.LucePs5
 import space.ron1n.home.casa.PS5_AVVIA
@@ -32,9 +34,13 @@ import space.ron1n.home.casa.PS5_GIOCO
 import space.ron1n.home.casa.PS5_LUCE
 import space.ron1n.home.casa.PS5_RIPOSO
 import space.ron1n.home.casa.RIPRODUCI
+import space.ron1n.home.casa.Regolazione
+import space.ron1n.home.casa.Routine
 import space.ron1n.home.casa.Scena
+import space.ron1n.home.casa.SceltaRobot
 import space.ron1n.home.casa.Tasto
 import space.ron1n.home.casa.Tipo
+import space.ron1n.home.casa.VolumeRobot
 import space.ron1n.home.casa.acceso
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.coinvolti
@@ -210,6 +216,48 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
   fun riposo() {
     riposoDaConfermare = false
     manda("PlayStation", PS5_RIPOSO, "button", "press")
+  }
+
+  /** Fa suonare il robot. */
+  fun trova(d: Dispositivo) {
+    esegui(d.nome, d.id) {
+      chiama("vacuum", "locate", d.id, null)
+      avviso = "${d.nome}: si fa sentire"
+    }
+  }
+
+  /** Una pulizia preparata nell'app. Home Assistant non dice niente se il pulsante manca, quindi lo si dice qui. */
+  fun avvia(r: Routine) {
+    if (!r.pronta) {
+      avviso = "${r.nome}: ora non disponibile, il cloud del robot non risponde"
+      return
+    }
+    esegui(r.nome, r.id) {
+      chiama("button", "press", r.id, null)
+      avviso = "${r.nome}: pulizia avviata"
+    }
+  }
+
+  fun regola(s: SceltaRobot, voce: String) {
+    val nome = s.regolazione.titolo
+    if (s.regolazione == Regolazione.ASPIRAZIONE) manda(nome, s.id, "vacuum", "set_fan_speed", buildJsonObject { put("fan_speed", voce) })
+    else manda(nome, s.id, "select", "select_option", opzione(voce))
+  }
+
+  fun cambia(i: InterruttoreRobot) {
+    if (i.acceso == null) avviso = "${i.nome}: il robot non risponde"
+    else manda(i.nome, i.id, "switch", if (i.acceso) "turn_off" else "turn_on")
+  }
+
+  fun volume(v: VolumeRobot, a: Int) = manda("Volume del robot", v.id, "number", "set_value", buildJsonObject { put("value", a.coerceIn(0, 100)) })
+
+  /** Avvia o ferma un lavoro della base: per avviarlo il robot deve esserci sopra. */
+  fun lavora(a: AzioneBase, robot: Dispositivo) {
+    when {
+      !a.pronta -> avviso = "${a.cosa.nome}: la base non risponde"
+      !a.inCorso && robot.stato != "docked" -> avviso = "${a.cosa.nome}: prima il robot deve tornare alla base"
+      else -> manda(a.cosa.nome, a.id, "switch", if (a.inCorso) "turn_off" else "turn_on")
+    }
   }
 
   private fun opzione(voce: String) = buildJsonObject { put("option", voce) }

@@ -93,6 +93,7 @@ class DatiBento(
 @Composable
 fun CartaBento(p: Posto, d: DatiBento, modifier: Modifier) {
   fun dispositivo() = d.casa.dispositivi.firstOrNull { it.id == p.cosa }
+  fun robot() = d.casa.robot.firstOrNull { it.id == p.cosa }
   when (p.tipo) {
     TipoWidget.ORA -> CartaOra(p, d.casa, modifier)
     TipoWidget.METEO -> CartaMeteo(p, d.casa.meteo, modifier)
@@ -100,7 +101,11 @@ fun CartaBento(p: Posto, d: DatiBento, modifier: Modifier) {
     TipoWidget.STANZE -> CartaStanze(p, d, modifier)
     TipoWidget.ACCESI -> CartaAccesi(p, d, modifier)
     TipoWidget.DISPOSITIVO -> dispositivo()?.let { CartaDispositivo(p, it, d, modifier) } ?: Assente(p, modifier)
-    TipoWidget.ROBOT -> dispositivo()?.let { CartaRobot(p, it, d.comandi, modifier) } ?: Assente(p, modifier)
+    TipoWidget.ROBOT -> dispositivo()?.let { CartaRobot(p, it, d.comandi, modifier, robot()?.trova == true) } ?: Assente(p, modifier)
+    TipoWidget.ROBOT_PULIZIE -> robot()?.let { CartaPulizie(p, it, d.comandi, modifier) } ?: Assente(p, modifier)
+    TipoWidget.ROBOT_MODO -> dispositivo()?.let { r -> robot()?.let { CartaModo(p, r, it, d.comandi, modifier) } } ?: Assente(p, modifier)
+    TipoWidget.ROBOT_BASE -> dispositivo()?.let { r -> robot()?.let { CartaBase(p, r, it, d.comandi, modifier) } } ?: Assente(p, modifier)
+    TipoWidget.ROBOT_OPZIONI -> dispositivo()?.let { r -> robot()?.let { CartaOpzioni(p, r, it, d.comandi, modifier) } } ?: Assente(p, modifier)
     TipoWidget.CONSUMI -> CartaConsumi(p, d, modifier)
     TipoWidget.AUTOMAZIONI -> CartaAutomazioni(p, d, modifier)
     TipoWidget.LETTORE -> CartaGuarda(p, d, modifier)
@@ -310,13 +315,13 @@ private fun CartaDispositivo(p: Posto, x: Dispositivo, d: DatiBento, modifier: M
 }
 
 @Composable
-private fun CartaRobot(p: Posto, r: Dispositivo, comandi: Comandi, modifier: Modifier) =
+private fun CartaRobot(p: Posto, r: Dispositivo, comandi: Comandi, modifier: Modifier, trova: Boolean) =
   when {
     p.larga == 1 -> {
       val tinte = if (r.raggiungibile) Colori.tondoSuVetro(Tipo.ROBOT) else Colori.rosso to Colori.suRosso
       Essenziale(p, icona(r), r.nome, r.copy(stanza = null, percento = r.percento.takeIf { p.alta > 1 }).descrizione(), modifier, tinte = tinte, onClick = { comandi.tocca(r) })
     }
-    else -> WidgetRobot(r, comandi, modifier, disteso = p.alta > 1)
+    else -> WidgetRobot(r, comandi, modifier, disteso = p.alta > 1, trova = trova)
   }
 
 /** I watt di adesso; con più posto anche le ore di oggi e quanto pesa ogni presa. */

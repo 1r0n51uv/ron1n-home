@@ -12,7 +12,10 @@ import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
 import space.ron1n.home.casa.Pasti
 import space.ron1n.home.casa.Ritiro
+import space.ron1n.home.casa.Robot
+import space.ron1n.home.casa.Routine
 import space.ron1n.home.casa.Tipo
+import space.ron1n.home.casa.VolumeRobot
 
 class DisposizioneTest {
   private val casa =
@@ -116,7 +119,8 @@ class DisposizioneTest {
   @Test
   fun `da aggiungere i dispositivi sono uno per carta e le sezioni in ordine`() {
     val carte = daAggiungere(emptyList(), casa)
-    assertEquals(Categoria.entries, carte.keys.toList())
+    // Il robot di questa casa si avvia e basta: la sua sezione non serve.
+    assertEquals(Categoria.entries - Categoria.ROBOT, carte.keys.toList())
     assertEquals(listOf("light.a", "switch.b", "vacuum.r"), carte.getValue(Categoria.DISPOSITIVI).map { it.cosa })
     val tutte = carte.values.flatten().fold(emptyList<Posto>()) { g, p -> g.aggiungi(p.tipo, p.cosa) }
     assertTrue(senzaSovrapposizioni(tutte))
@@ -132,5 +136,15 @@ class DisposizioneTest {
     assertTrue(senzaSovrapposizioni(predefinita(conDati)))
     assertFalse(griglia.any { it.tipo in tipi })
     assertEquals(tipi, daAggiungere(griglia, conDati).getValue(Categoria.INFORMAZIONI).map { it.tipo }.toSet() - TipoWidget.CONSUMI)
+  }
+
+  @Test
+  fun `dei comandi del robot si propone solo quello che sa fare`() {
+    fun tipi(r: Robot) = daAggiungere(griglia, casa.copy(robot = listOf(r)))[Categoria.ROBOT].orEmpty().map { it.tipo }
+    assertTrue(tipi(Robot("vacuum.r")).isEmpty())
+    val routine = Robot("vacuum.r", listOf(Routine("button.a", "Studio asp", true)))
+    assertEquals(listOf(TipoWidget.ROBOT_PULIZIE), tipi(routine))
+    assertEquals(listOf(TipoWidget.ROBOT_OPZIONI), tipi(Robot("vacuum.r", volume = VolumeRobot("number.v", 50))))
+    assertEquals("vacuum.r", predefinita(casa.copy(robot = listOf(routine))).single { it.tipo == TipoWidget.ROBOT_PULIZIE }.cosa)
   }
 }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Avviso
+import space.ron1n.home.casa.AzioneBase
 import space.ron1n.home.casa.Casa
 import space.ron1n.home.casa.Console
 import space.ron1n.home.casa.ConsolePc
@@ -28,6 +29,8 @@ import space.ron1n.home.casa.GiocoPc
 import space.ron1n.home.casa.GiocoPs5
 import space.ron1n.home.casa.Giorno
 import space.ron1n.home.casa.Ingrediente
+import space.ron1n.home.casa.InterruttoreRobot
+import space.ron1n.home.casa.LavoroBase
 import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.LucePs5
 import space.ron1n.home.casa.Meteo
@@ -39,14 +42,19 @@ import space.ron1n.home.casa.Previsione
 import space.ron1n.home.casa.Ps5
 import space.ron1n.home.casa.Punto
 import space.ron1n.home.casa.Regola
+import space.ron1n.home.casa.Regolazione
 import space.ron1n.home.casa.Rifiuto
 import space.ron1n.home.casa.Ritiro
+import space.ron1n.home.casa.Robot
+import space.ron1n.home.casa.Routine
+import space.ron1n.home.casa.SceltaRobot
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.Tempo
 import space.ron1n.home.casa.Tipo
 import space.ron1n.home.casa.Trofeo
 import space.ron1n.home.casa.UltimoGioco
+import space.ron1n.home.casa.VolumeRobot
 import space.ron1n.home.nuvio.StatoNuvio
 import space.ron1n.home.nuvio.Titolo
 
@@ -55,7 +63,7 @@ class Dimostrazione : MainActivity() {
   private val casa = MutableStateFlow(CASA)
 
   override val finta =
-    Finta(casa, ::storico, ::locandina, StatoNuvio.Collegato(TITOLI)) { _, servizio, id, _ ->
+    Finta(casa, ::storico, ::locandina, StatoNuvio.Collegato(TITOLI)) { _, servizio, id, dati ->
       // Il tempo che ci mette un dispositivo vero a rispondere.
       delay(1200)
       casa.update { c ->
@@ -76,11 +84,18 @@ class Dimostrazione : MainActivity() {
                 else -> l
               }
             },
+          robot = c.robot.map { it.con(servizio, id, dati?.values?.firstOrNull()?.toString()?.trim('"')) },
           dispositivi =
             c.dispositivi.map { d ->
               when {
                 d.id != id -> d
-                d.tipo == Tipo.ROBOT -> d.copy(stato = if (servizio == "start") "cleaning" else "docked")
+                d.tipo == Tipo.ROBOT ->
+                  when (servizio) {
+                    "start" -> d.copy(stato = "cleaning")
+                    "pause" -> d.copy(stato = "paused")
+                    "return_to_base" -> d.copy(stato = "docked")
+                    else -> d
+                  }
                 else -> d.copy(stato = if (servizio == "turn_on") "on" else "off")
               }
             }
@@ -88,6 +103,15 @@ class Dimostrazione : MainActivity() {
       }
     }
 }
+
+/** Il robot dopo un comando su una sua entità. */
+private fun Robot.con(servizio: String, id: String, valore: String?) =
+  copy(
+    scelte = scelte.map { if (it.id == id && servizio in setOf("select_option", "set_fan_speed")) it.copy(ora = valore) else it },
+    base = base.map { if (it.id == id) it.copy(inCorso = servizio == "turn_on") else it },
+    interruttori = interruttori.map { if (it.id == id) it.copy(acceso = servizio == "turn_on") else it },
+    volume = volume?.let { if (it.id == id) it.copy(ora = valore?.toIntOrNull() ?: it.ora) else it },
+  )
 
 /** Una locandina inventata: un cielo e un sole, con i colori che dipendono dal nome. */
 private fun locandina(nome: String): ByteArray {
@@ -129,6 +153,23 @@ private val PS5 =
     luci = LucePs5.entries,
     luce = LucePs5.BLU,
     riposo = true,
+  )
+
+private val ROBOT =
+  Robot(
+    "vacuum.robot",
+    listOf("Bagno", "Camera", "Cucina", "Soggiorno", "Studio").flatMap { s -> listOf("asp", "lav").map { Routine("button.${s}_$it", "$s $it", pronta = true) } },
+    listOf(
+      SceltaRobot("select.modo", Regolazione.MODO, listOf("vacuum", "mop", "vac_and_mop", "custom"), "vac_and_mop"),
+      SceltaRobot("vacuum.robot", Regolazione.ASPIRAZIONE, listOf("quiet", "balanced", "turbo", "max", "max_plus"), "balanced"),
+      SceltaRobot("select.acqua", Regolazione.ACQUA, listOf("off", "low", "medium", "high"), "medium"),
+      SceltaRobot("select.percorso", Regolazione.PERCORSO, listOf("standard", "deep", "fast"), "standard"),
+      SceltaRobot("select.svuotamento", Regolazione.SVUOTAMENTO, listOf("smart", "light", "balanced", "max"), "smart"),
+    ),
+    LavoroBase.entries.map { AzioneBase("switch.${it.name.lowercase()}", it, inCorso = it == LavoroBase.ASCIUGA, pronta = true) },
+    trova = true,
+    interruttori = listOf(InterruttoreRobot("switch.silenzio", "Non disturbare", true), InterruttoreRobot("switch.bambini", "Blocco bambini", false)),
+    volume = VolumeRobot("number.volume", 60),
   )
 
 private val CASA =
@@ -175,6 +216,7 @@ private val CASA =
           GiocoPc("Piccola fattoria", 630, Instant.now().minusSeconds(12 * 86_400), "fattoria"),
         ),
       ),
+    robot = listOf(ROBOT),
     accendePs5 = "script.accendi_ps5",
     accendePc = "script.accendi_pc",
     riproduceSu = "media_player.tv",

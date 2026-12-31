@@ -67,9 +67,9 @@ import space.ron1n.home.casa.statoBreve
 
 private const val PASSO_VOLUME = 5
 
-/** Avvia, pausa e torna alla base (HOME-006); [disteso] mette carica e pulsanti sotto. */
+/** Avvia, pausa e torna alla base (HOME-006); [disteso] mette carica e pulsanti sotto, e se il robot sa farsi sentire anche [trova]. */
 @Composable
-fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modifier, superficie: Color = Colori.vetro, disteso: Boolean = false) {
+fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modifier, superficie: Color = Colori.vetro, disteso: Boolean = false, trova: Boolean = false) {
   Scheda(modifier, superficie = superficie, verticale = Alignment.CenterVertically) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
       val (fondo, colore) = if (robot.raggiungibile) Colori.tondoSuVetro(Tipo.ROBOT) else Colori.rosso to Colori.suRosso
@@ -109,6 +109,7 @@ fun WidgetRobot(robot: Dispositivo, comandi: Comandi, modifier: Modifier = Modif
       if (robot.acceso) Pillola(R.drawable.ic_pausa, "Pausa") { comandi.comanda(robot, "vacuum", "pause") }
       else Pillola(R.drawable.ic_riprendi, "Pulisci") { comandi.comanda(robot, "vacuum", "start") }
       if (robot.stato != "docked" && robot.stato != "returning") Pillola(R.drawable.ic_casa, "Base") { comandi.comanda(robot, "vacuum", "return_to_base") }
+      if (trova) Tondo(R.drawable.ic_trova, "Trova il robot", lato = 48.dp) { comandi.trova(robot) }
     }
   }
 }
