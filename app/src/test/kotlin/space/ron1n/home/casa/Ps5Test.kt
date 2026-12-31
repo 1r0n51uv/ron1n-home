@@ -49,6 +49,8 @@ class Ps5Test {
     assertEquals("In gioco", c.descrizione(Instant.ofEpochSecond(2030)))
     assertTrue("Fotogrammi" to "60 fps" in c.ps5!!.misure())
     assertFalse(c.ps5.puoAvviare)
+    // Se come titolo dà il codice, il nome è nell'elenco dei giochi.
+    assertEquals("Zeta", con("""{"c":{"sensor.ps5_game":{"+":{"s":"PPSA00002"}},"sensor.ps5_game_title_id":{"+":{"s":"PPSA00002"}}}}""").gioco)
   }
 
   @Test

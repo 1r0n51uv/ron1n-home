@@ -38,6 +38,9 @@ data class Ps5(
   val puoAvviare
     get() = codice == null && giochi.isNotEmpty()
 
+  /** Il nome del gioco [codice] secondo l'elenco di quelli da avviare. */
+  fun nome(codice: String?): String? = giochi.firstOrNull { codice != null && it.opzione.endsWith(" ($codice)") }?.nome?.takeIf { it != codice }
+
   /** Il gioco da avviare per riprendere [g], null se adesso non si può. */
   fun riprende(g: UltimoGioco): GiocoPs5? =
     if (!puoAvviare) null else giochi.firstOrNull { g.codice != null && it.opzione.endsWith(" (${g.codice})") } ?: giochi.firstOrNull { it.nome == g.titolo }
@@ -84,7 +87,7 @@ internal fun ps5(entita: Map<String, Entita>): Ps5? {
   val evento = presente("event.ps5_trophy")?.attributi
   val colori = opzioni(PS5_LUCE)
   return Ps5(
-    // Di un gioco che non conosce la console dà il codice anche come titolo.
+    // Finché non lo riconosce, anche solo dopo una riconnessione, la console dà il codice come titolo.
     titolo = stato("sensor.ps5_game")?.takeIf { codice != null && it != codice },
     codice = codice,
     // La copertina arriva un attimo dopo: finché è di un altro gioco non vale.

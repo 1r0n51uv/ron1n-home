@@ -357,9 +357,11 @@ class CasaTest {
     assertEquals(emptyList<Consumo>(), inGioco.consumi)
     // La copertina del gioco di prima non vale per quello nuovo.
     assertNull(con("on", "Gioco", "PPSA00001", copertina = "PPSA00002").console!!.copertina)
-    // Senza titolo vale quello della rete, altrimenti il codice.
+    // Senza titolo vale quello della rete, e il codice non si vede mai.
     assertEquals("Vecchio", con("on", "PPSA00001", "PPSA00001").console!!.gioco)
-    assertEquals("PPSA00001", con("on", "PPSA00001", "PPSA00001", rete = "unknown").console!!.gioco)
+    val ignoto = con("on", "PPSA00001", "PPSA00001", rete = "unknown").console!!
+    assertEquals(SENZA_NOME, ignoto.gioco)
+    assertEquals("/local/ps5/PPSA00001.png#console · PPSA00001", ignoto.copertina)
     // Accesa senza giochi: quello che dice la rete è vecchio.
     val ferma = con("on", "unknown", "unknown").console!!
     assertNull(ferma.gioco)

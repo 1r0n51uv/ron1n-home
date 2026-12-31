@@ -83,7 +83,7 @@ class GiochiTest {
   fun `gli ultimi giochi restano con la durata della partita e il giorno`() {
     fun gioca(titolo: String, codice: String, minuti: Long) = Casa(console = accesa.copy(gioco = titolo, ps5 = Ps5(codice = codice, da = ADESSO.minusSeconds(minuti * 60))))
     // Il titolo arriva un attimo dopo il codice, ma il gioco è uno.
-    val giocati = listOf(gioca("PPSA00001", "PPSA00001", 0), gioca("Uno", "PPSA00001", 90), gioca("Due", "PPSA00002", 30)).fold(Casa()) { prima, c -> c.ricordando(prima, ADESSO) }
+    val giocati = listOf(gioca(SENZA_NOME, "PPSA00001", 0), gioca("Uno", "PPSA00001", 90), gioca("Due", "PPSA00002", 30)).fold(Casa()) { prima, c -> c.ricordando(prima, ADESSO) }
     val c = Casa(console = spenta).ricordando(giocati, ADESSO.plusSeconds(3 * 86_400)).console!!
     assertFalse(c.accesa)
     assertEquals(listOf("Due" to 30, "Uno" to 90), c.recenti.map { it.titolo to it.minuti })
@@ -95,6 +95,31 @@ class GiochiTest {
     assertEquals(c.recenti, Casa().ricordando(Casa(console = c), ADESSO).console!!.recenti)
     val tanti = (1..9).fold(Casa()) { prima, n -> gioca("Gioco $n", "PPSA0000$n", 1).ricordando(prima, ADESSO) }
     assertEquals(6, tanti.console!!.recenti.size)
+  }
+
+  @Test
+  fun `un gioco di cui arriva solo il codice tiene il nome che aveva o lo prende dopo`() {
+    fun gioca(titolo: String, codice: String) = Casa(console = accesa.copy(gioco = titolo, ps5 = Ps5(codice = codice)))
+    val uno = gioca("Uno", "PPSA00001").ricordando(Casa(), ADESSO)
+    // Dopo una riconnessione la console per un attimo non sa più il nome.
+    val dopo = gioca(SENZA_NOME, "PPSA00001").ricordando(uno, ADESSO).console!!
+    assertEquals("Uno", dopo.gioco)
+    assertEquals(listOf("Uno"), dopo.recenti.map { it.titolo })
+    // Due giochi mai visti restano due.
+    val ignoti = gioca(SENZA_NOME, "PPSA00003").ricordando(gioca(SENZA_NOME, "PPSA00002").ricordando(uno, ADESSO), ADESSO)
+    assertEquals(listOf("PPSA00003", "PPSA00002", "PPSA00001"), ignoti.console!!.recenti.map { it.codice })
+    // Il nome arriva poi dall'elenco della console, anche a gioco chiuso.
+    val elenco = listOf(GiocoPs5("Due", "Due (PPSA00002)"))
+    val chiuso = Casa(console = spenta.copy(stato = "on", ps5 = Ps5(giochi = elenco))).ricordando(ignoti, ADESSO).console!!
+    assertNull(chiuso.gioco)
+    assertEquals(listOf(SENZA_NOME, "Due", "Uno"), chiuso.recenti.map { it.titolo })
+  }
+
+  @Test
+  fun `un codice salvato come titolo non si mostra più`() {
+    val letto = leggiRicordo("""{"console":{"nome":"PS5","trofei":[],"recenti":[{"titolo":"PPSA00001","minuti":5,"codice":"PPSA00001"},{"titolo":"CUSA00002"},{"titolo":"Uno"}]}}""").console!!
+    assertEquals(listOf(SENZA_NOME, SENZA_NOME, "Uno"), letto.recenti.map { it.titolo })
+    assertEquals(listOf("PPSA00001", "CUSA00002", null), letto.recenti.map { it.codice })
   }
 
   @Test

@@ -32,6 +32,11 @@ data class UltimoGioco(
 
 private const val RECENTI = 6
 
+/** Il titolo di un gioco di cui si sa solo il codice, che non si mostra mai. */
+internal const val SENZA_NOME = "Gioco senza nome"
+
+private val CODICE = Regex("[A-Z]{4}[0-9]{5}")
+
 data class GiocoPc(val titolo: String, val minuti: Int, val ultima: Instant?, val copertina: String?)
 
 /** I giochi del PC, che c0n50le manda a Home Assistant (INFRA-017 nel repo `ron1n`). Il primo è quello in corso o l'ultimo. */
@@ -123,9 +128,12 @@ private fun Lettore.daRicordare(): UltimoVisto? {
 fun Casa.copertine(): List<String> = listOfNotNull(ultimoVisto?.copertina) + console?.recenti.orEmpty().mapNotNull { it.copertina } + pc?.giochi.orEmpty().mapNotNull { it.copertina } + pasti?.foto().orEmpty()
 
 private fun Console.ricordando(prima: Console?, adesso: Instant): Console {
+  // Un gioco visto senza nome lo prende appena la console lo dice.
+  val visti = prima?.recenti.orEmpty().map { g -> if (g.titolo == SENZA_NOME) g.copy(titolo = ps5?.nome(g.codice) ?: SENZA_NOME) else g }
   // Il gioco di adesso, con quello che si sapeva se per un attimo manca.
-  val ora = gioco?.let { titolo ->
-    val gia = prima?.recenti?.firstOrNull { it.titolo == titolo }
+  val ora = gioco?.let { detto ->
+    val gia = visti.firstOrNull { it.codice != null && it.codice == ps5?.codice } ?: visti.firstOrNull { it.titolo == detto && detto != SENZA_NOME }
+    val titolo = if (detto == SENZA_NOME) gia?.titolo ?: detto else detto
     UltimoGioco(
       titolo,
       copertina ?: gia?.copertina,
@@ -136,8 +144,9 @@ private fun Console.ricordando(prima: Console?, adesso: Instant): Console {
   }
   if (prima == null) return if (ora != null) copy(recenti = listOf(ora)) else this
   // Lo stesso gioco può arrivare prima con il codice e poi con il titolo.
-  val altri = prima.recenti.filter { it.titolo != ora?.titolo && (it.codice == null || it.codice != ora?.codice) }
+  val altri = visti.filter { (it.titolo != ora?.titolo || it.titolo == SENZA_NOME) && (it.codice == null || it.codice != ora?.codice) }
   return copy(
+    gioco = ora?.titolo,
     // Uno stato di prima vale ancora, tranne un gioco, che potrebbe essere finito.
     stato = if (!raggiungibile && prima.gioco == null) prima.stato else stato,
     copertina = ora?.copertina,
@@ -220,14 +229,18 @@ fun leggiRicordo(testo: String?): Casa {
   )
 }
 
-private fun recente(g: JsonObject): UltimoGioco? =
-  UltimoGioco(
-    g.testo("titolo") ?: return null,
+private fun recente(g: JsonObject): UltimoGioco? {
+  val titolo = g.testo("titolo") ?: return null
+  // Fino alla 0.14.1 il codice poteva restare come titolo.
+  val soloCodice = CODICE.matches(titolo)
+  return UltimoGioco(
+    if (soloCodice) SENZA_NOME else titolo,
     g.testo("copertina"),
     g.intero("minuti") ?: 0,
     g.testo("giorno")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-    g.testo("codice"),
+    g.testo("codice") ?: titolo.takeIf { soloCodice },
   )
+}
 
 private fun visto(v: JsonObject): UltimoVisto? {
   return UltimoVisto(v.testo("id") ?: return null, v.testo("nome") ?: return null, v.testo("titolo") ?: return null, v.testo("sotto"), v.testo("copertina") ?: return null)
