@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import space.ron1n.home.R
+import space.ron1n.home.casa.ComandoPs5
 import space.ron1n.home.casa.Console
 import space.ron1n.home.casa.LucePs5
 import space.ron1n.home.casa.Ps5
@@ -67,17 +68,17 @@ fun PannelloConsole(console: Console, ps5: Ps5, comandi: Comandi, immagine: susp
       }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-      if (ps5.riposo) Pulsante("Riposo", { comandi.riposoDaConfermare = true }, Modifier.weight(1f))
+      if (ps5.riposo) Pulsante("Riposo", { comandi.ps5DaConfermare = ComandoPs5.RIPOSO }, Modifier.weight(1f))
       Pulsante("Chiudi", onChiudi, Modifier.weight(1f))
     }
   }
 }
 
-private val LucePs5.campione: Color
+internal val LucePs5.campione: Color
   get() = if (this == LucePs5.SPENTA) Colori.vetroForte else rgb?.let { (r, g, b) -> Color(r, g, b) } ?: Colori.vetroForte
 
 /** Automatica e spenta non hanno un colore da mostrare. */
-private val LucePs5.segno
+internal val LucePs5.segno
   get() =
     when (this) {
       LucePs5.SISTEMA -> "A"

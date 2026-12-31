@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Avviso
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.ComandoPs5
 import space.ron1n.home.casa.Console
 import space.ron1n.home.casa.ConsolePc
 import space.ron1n.home.casa.Consumo
@@ -31,7 +32,6 @@ import space.ron1n.home.casa.Ingrediente
 import space.ron1n.home.casa.Lettore
 import space.ron1n.home.casa.LucePs5
 import space.ron1n.home.casa.Meteo
-import space.ron1n.home.casa.PS5_RIPOSO
 import space.ron1n.home.casa.Pasti
 import space.ron1n.home.casa.Pasto
 import space.ron1n.home.casa.Piatto
@@ -63,7 +63,7 @@ class Dimostrazione : MainActivity() {
           console =
             when (id) {
               c.accendePs5 -> c.console?.copy(stato = "on", ps5 = PS5)
-              PS5_RIPOSO -> c.console?.copy(stato = "off", ps5 = null)
+              in PS5.comandi.values -> c.console?.copy(stato = "off", ps5 = null)
               else -> c.console
             },
           pc = if (id == c.accendePc) c.pc?.copy(stato = "aperta") else c.pc,
@@ -128,7 +128,7 @@ private val PS5 =
     giochi = listOf("Gioco di prova", "Corsa inventata", "Avventura finta").map { GiocoPs5(it, it) },
     luci = LucePs5.entries,
     luce = LucePs5.BLU,
-    riposo = true,
+    comandi = ComandoPs5.entries.associateWith { "button.${it.fine}" },
   )
 
 private val CASA =

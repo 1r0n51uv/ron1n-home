@@ -5,6 +5,9 @@
 - Versione 0.14.2. La carta PlayStation non mostra più il codice PPSA al posto del
   nome: usa l'elenco dei giochi della console o il nome già visto, e se non c'è
   ancora scrive "Gioco senza nome" ([#21](https://github.com/1r0n51uv/ron1n-home/pull/21))
+- Cinque carte nuove con i comandi della PlayStation, in "Aggiungi": giochi da avviare,
+  misure, riposo, spegnimento e luce. Spegnimento e riposo chiedono conferma
+  ([#21](https://github.com/1r0n51uv/ron1n-home/pull/21))
 - Versione 0.14.1. Un titolo di "Continua a guardare" premuto a TV spenta: l'avviso "accendo la TV"
   resta finché si accende, e se non si accende lo dice. Un secondo tocco intanto non
   fa ricominciare da capo ([#20](https://github.com/1r0n51uv/ron1n-home/pull/20))

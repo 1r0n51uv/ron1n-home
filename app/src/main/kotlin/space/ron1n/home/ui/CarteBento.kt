@@ -106,6 +106,11 @@ fun CartaBento(p: Posto, d: DatiBento, modifier: Modifier) {
     TipoWidget.LETTORE -> CartaGuarda(p, d, modifier)
     TipoWidget.CONSOLE -> d.casa.console?.let { CartaConsole(p, it, d, modifier) } ?: Assente(p, modifier)
     TipoWidget.PC -> d.casa.pc?.let { CartaPc(p, it, d, modifier) } ?: Assente(p, modifier)
+    TipoWidget.PS5_GIOCHI -> d.casa.console?.let { CartaGiochiPs5(p, it, d, modifier) } ?: Assente(p, modifier)
+    TipoWidget.PS5_MISURE -> d.casa.console?.let { CartaMisurePs5(p, it, d, modifier) } ?: Assente(p, modifier)
+    TipoWidget.PS5_LUCE -> d.casa.console?.let { CartaLucePs5(p, it, d, modifier) } ?: Assente(p, modifier)
+    TipoWidget.PS5_RIPOSO,
+    TipoWidget.PS5_SPEGNI -> d.casa.console?.let { CartaComandoPs5(p, it, d.comandi, modifier) } ?: Assente(p, modifier)
     TipoWidget.RON1NOS -> d.casa.ron1nos?.let { CartaRon1nos(p, it, modifier) } ?: Assente(p, modifier)
     TipoWidget.RIFIUTI -> if (d.casa.rifiuti.isEmpty()) Assente(p, modifier) else CartaRifiuti(p, d.casa.rifiuti, modifier)
     TipoWidget.PASTI -> d.casa.pasti?.let { CartaPasti(p, it, d.immagine, modifier, d.onPasti) } ?: Assente(p, modifier)
