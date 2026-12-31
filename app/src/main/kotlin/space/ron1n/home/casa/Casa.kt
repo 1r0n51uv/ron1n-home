@@ -200,6 +200,8 @@ data class Casa(
   /** Gli script di Home Assistant che accendono la PlayStation e il PC, se ci sono. */
   val accendePs5: String? = null,
   val accendePc: String? = null,
+  /** I comandi di ogni robot. */
+  val robot: List<Robot> = emptyList(),
 ) {
   val stanze
     get() = dispositivi.mapNotNull { it.stanza }.distinct()
@@ -228,6 +230,8 @@ data class Registro(
   val nomi: Map<String?, String> = emptyMap(),
   /** Il telecomando di ogni dispositivo che ne ha uno. */
   val telecomandi: Map<String, String> = emptyMap(),
+  /** Tutto quello che viene dall'integrazione del robot, tranne ciò che si è nascosto in Home Assistant. */
+  val robot: List<VoceRobot> = emptyList(),
 )
 
 /**
@@ -263,6 +267,7 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   val apparecchi = mutableMapOf<String, String>()
   val confermate = mutableSetOf<String>()
   val playstation = mutableMapOf<String?, MutableMap<String, String>>()
+  val robot = mutableListOf<VoceRobot>()
   for (voce in (entita["entities"] as? JsonArray).orEmpty()) {
     val e = voce.jsonObject
     val id = e.testo("ei") ?: continue
@@ -274,7 +279,9 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
     // "ec": impostazioni e diagnostica, per esempio il LED di una presa.
     // Gli interruttori del robot avviano la base (lavaggio, svuotamento): non
     // sono prese, e un tocco per sbaglio li farebbe partire.
-    val baseRobot = e.testo("pl") in INTEGRAZIONI_ROBOT && id.startsWith("switch.")
+    val delRobot = e.testo("pl") in INTEGRAZIONI_ROBOT
+    if (delRobot && "hb" !in e) robot += VoceRobot(id, e.testo("di"), e.testo("tk"), e.testo("en"))
+    val baseRobot = delRobot && id.startsWith("switch.")
     // I consumi della PS5 li misura lei: non sono una presa, e si conterebbero due volte.
     val ps5 = e.testo("pl") == "mqtt" && id.substringAfter('.').startsWith("ps5_")
     if ("ec" in e || "hb" in e || baseRobot || ps5) nascoste += id
@@ -286,7 +293,7 @@ fun registro(aree: JsonArray, dispositivi: JsonArray, entita: JsonObject): Regis
   val nomiApparecchi =
     dispositivi.mapNotNull { d -> d.jsonObject.run { (testo("name_by_user") ?: testo("name"))?.let { testo("id") to it } } }.toMap()
   val telecomandi = apparecchi.filterKeys { it.startsWith("remote.") }.entries.associate { (id, apparecchio) -> apparecchio to id }
-  return Registro(stanze, nascoste, console, account, confermate, apparecchi, nomiApparecchi, telecomandi)
+  return Registro(stanze, nascoste, console, account, confermate, apparecchi, nomiApparecchi, telecomandi, robot)
 }
 
 private val INTEGRAZIONI_ROBOT = setOf("roborock")
@@ -323,7 +330,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
       val percento =
         when (tipo) {
           Tipo.LUCE -> e.attributi.numero("brightness")?.let { (it / 255 * 100).roundToInt().coerceAtLeast(1) }
-          Tipo.ROBOT -> e.attributi.numero("battery_level")?.roundToInt()
+          Tipo.ROBOT -> carica(id, entita, registro)
           Tipo.PRESA,
           Tipo.TV -> null
         }
@@ -357,6 +364,7 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
     pasti = pasti(entita),
     accendePs5 = ACCENDI_PS5.takeIf { entita[it]?.stato !in ASSENTI + null },
     accendePc = ACCENDI_PC.takeIf { entita[it]?.stato !in ASSENTI + null },
+    robot = dispositivi.filter { it.tipo == Tipo.ROBOT }.mapNotNull { robot(it.id, entita, registro) },
   )
 }
 

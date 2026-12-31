@@ -12,6 +12,7 @@ enum class Categoria(val nome: String) {
   INFORMAZIONI("Informazioni"),
   CASA("Casa"),
   DISPOSITIVI("Dispositivi"),
+  ROBOT("Comandi del robot"),
   MULTIMEDIA("Film, serie e giochi"),
   PLAYSTATION("Comandi PlayStation"),
 }
@@ -25,6 +26,10 @@ enum class TipoWidget(val nome: String, val larga: Int, val alta: Int, val categ
   ACCESI("Acceso adesso", 2, 3, Categoria.CASA),
   DISPOSITIVO("Dispositivo", 1, 1, Categoria.DISPOSITIVI),
   ROBOT("Robot", 2, 1, Categoria.DISPOSITIVI),
+  ROBOT_PULIZIE("Pulizie del robot", 2, 4, Categoria.ROBOT),
+  ROBOT_MODO("Come pulisce il robot", 2, 4, Categoria.ROBOT),
+  ROBOT_BASE("Base del robot", 2, 2, Categoria.ROBOT),
+  ROBOT_OPZIONI("Opzioni del robot", 2, 3, Categoria.ROBOT),
   CONSUMI("Consumi", 2, 3, Categoria.INFORMAZIONI),
   AUTOMAZIONI("Automazioni", 2, 2, Categoria.CASA),
   /** Quello che è in riproduzione e, sotto, i titoli da riprendere. */
@@ -118,7 +123,8 @@ fun predefinita(casa: Casa, conNuvio: Boolean = false): List<Posto> {
       TipoWidget.RIFIUTI.takeIf { casa.rifiuti.isNotEmpty() },
       TipoWidget.PASTI.takeIf { casa.pasti != null },
     )
-  return altri.fold(fissi) { griglia, tipo -> griglia.aggiungi(tipo) }
+  val pulizie = casa.robot.firstOrNull { it.routine.isNotEmpty() }
+  return altri.fold(fissi) { griglia, tipo -> griglia.aggiungi(tipo) }.let { if (pulizie != null) it.aggiungi(TipoWidget.ROBOT_PULIZIE, pulizie.id) else it }
 }
 
 /** Quello che si può ancora mettere nella griglia, per sezione. Le sezioni vuote non ci sono. */
@@ -130,6 +136,10 @@ fun daAggiungere(posti: List<Posto>, casa: Casa): Map<Categoria, List<Posto>> {
       when (t) {
         TipoWidget.DISPOSITIVO -> casa.dispositivi.filter { it.tipo != Tipo.ROBOT }.map { carta(it.id) }
         TipoWidget.ROBOT -> casa.dispositivi.filter { it.tipo == Tipo.ROBOT }.map { carta(it.id) }
+        TipoWidget.ROBOT_PULIZIE -> casa.robot.filter { it.routine.isNotEmpty() }.map { carta(it.id) }
+        TipoWidget.ROBOT_MODO -> casa.robot.filter { it.pulizia.isNotEmpty() }.map { carta(it.id) }
+        TipoWidget.ROBOT_BASE -> casa.robot.filter { it.base.isNotEmpty() }.map { carta(it.id) }
+        TipoWidget.ROBOT_OPZIONI -> casa.robot.filter { it.volume != null || it.interruttori.isNotEmpty() }.map { carta(it.id) }
         else -> {
           val manca =
             when (t) {
