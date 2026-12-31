@@ -364,7 +364,13 @@ class CasaTest {
     val ferma = con("on", "unknown", "unknown").console!!
     assertNull(ferma.gioco)
     assertEquals("Accesa", ferma.descrizione())
-    for (exporter in listOf("off", "unavailable")) assertEquals("Vecchio", con(exporter, "unavailable", "unavailable").console!!.gioco)
+    assertEquals("Vecchio", con("off", "unavailable", "unavailable").console!!.gioco)
+    // Se la console tace è spenta: quel gioco è l'ultimo, non quello in corso.
+    val tace = con("unavailable", "unavailable", "unavailable").console!!
+    assertNull(tace.gioco)
+    assertFalse(tace.accesa)
+    assertEquals("Spenta o a riposo", tace.descrizione())
+    assertEquals("Vecchio", tace.ultimo!!.titolo)
     // Anche senza PlayStation Network.
     val sola = applica(emptyMap(), oggetto("""{"a":{"binary_sensor.ps5_ps5_exporter":{"s":"on","a":{}},"sensor.ps5_game":{"s":"Gioco","a":{}},"sensor.ps5_game_title_id":{"s":"PPSA00001","a":{}}}}"""))
     assertEquals("Gioco", casa(sola, Registro()).console!!.gioco)

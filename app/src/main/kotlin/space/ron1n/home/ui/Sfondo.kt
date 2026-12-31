@@ -26,6 +26,10 @@ import space.ron1n.home.casa.nomeImmagine
 
 /** Quanto è largo o alto lo sfondo, in punti: è sfocato, di più non si vedrebbe. */
 private const val LATO = 48
+
+/** Lo sfondo [nitido][sfondoDi]: il disegno si riconosce, ma resta più morbido della copertina. */
+private const val LATO_NITIDO = 240
+private const val RAGGIO_NITIDO = 1
 private const val COMPARE_MS = 600
 
 /** Il velo più leggero: sotto, il disegno ruba l'occhio alle scritte. */
@@ -64,16 +68,16 @@ class Sfondo(private val prima: Sfocatura?, private val ora: Sfocatura, private 
   }
 }
 
-/** Lo sfondo di una carta dall'immagine del suo contenuto; null finché non c'è. */
+/** Lo sfondo di una carta dall'immagine del suo contenuto; null finché non c'è. [nitido] lo sfoca appena. */
 @Composable
-fun sfondoDi(percorso: String?, immagine: suspend (String) -> ByteArray?): Sfondo? {
-  val nome = percorso?.let { nomeImmagine(it) ?: it }
+fun sfondoDi(percorso: String?, immagine: suspend (String) -> ByteArray?, nitido: Boolean = false): Sfondo? {
+  val nome = percorso?.let { (nomeImmagine(it) ?: it) + if (nitido) " nitido" else "" }
   var ora by remember { mutableStateOf(nome?.let { sfocature[it] }) }
   var prima by remember { mutableStateOf<Sfocatura?>(null) }
   val quanto = remember { Animatable(if (ora != null) 1f else 0f) }
   // L'indirizzo può cambiare da solo: se il primo tentativo non è riuscito, si riprova.
   LaunchedEffect(percorso) {
-    val nuova = if (percorso == null || nome == null) null else sfocature[nome] ?: caricaSfocata(percorso, immagine)?.also { sfocature.put(nome, it) }
+    val nuova = if (percorso == null || nome == null) null else sfocature[nome] ?: caricaSfocata(percorso, immagine, nitido)?.also { sfocature.put(nome, it) }
     if (nuova === ora) return@LaunchedEffect
     quanto.snapTo(0f)
     prima = ora
@@ -86,18 +90,29 @@ fun sfondoDi(percorso: String?, immagine: suspend (String) -> ByteArray?): Sfond
   return remember(prima, questa, tema) { Sfondo(prima, questa, tema.veloBlocco.copy(alpha = 1f), Colori.tenue) { quanto.value } }
 }
 
-private suspend fun caricaSfocata(percorso: String, immagine: suspend (String) -> ByteArray?): Sfocatura? {
+private suspend fun caricaSfocata(percorso: String, immagine: suspend (String) -> ByteArray?, nitido: Boolean): Sfocatura? {
+  val lato = if (nitido) LATO_NITIDO else LATO
   val byte = immagine(percorso) ?: return null
   return withContext(Dispatchers.Default) {
-    val letta = rimpicciolita(byte, LATO) ?: return@withContext null
-    val scala = LATO.toFloat() / minOf(letta.width, letta.height)
+    val letta = rimpicciolita(byte, lato) ?: return@withContext null
+    val scala = lato.toFloat() / minOf(letta.width, letta.height)
     val piccola = letta.scale((letta.width * scala).roundToInt().coerceAtLeast(1), (letta.height * scala).roundToInt().coerceAtLeast(1))
-    val sfocata = sfoca(piccola)
+    val sfocata = if (nitido) sfoca(piccola, RAGGIO_NITIDO) else sfoca(piccola)
     val punti = IntArray(sfocata.width * sfocata.height)
     sfocata.getPixels(punti, 0, sfocata.width, 0, 0, sfocata.width, sfocata.height)
-    val colori = punti.map { Color(it) }
-    Sfocatura(sfocata.asImageBitmap(), colori.minBy { it.luminance() }, colori.maxBy { it.luminance() })
+    val (scuro, chiaro) = estremi(punti, if (nitido) PUNTI_ISOLATI else 0f)
+    Sfocatura(sfocata.asImageBitmap(), scuro, chiaro)
   }
+}
+
+/** In un disegno nitido pochi punti di luce lo coprirebbero tutto: questa parte, da ogni lato, non conta. */
+private const val PUNTI_ISOLATI = 0.03f
+
+/** Il punto più scuro e il più chiaro, senza la [parte] più estrema da ogni lato. */
+internal fun estremi(punti: IntArray, parte: Float): Pair<Color, Color> {
+  val colori = punti.map { Color(it) }.sortedBy { it.luminance() }
+  val salta = (colori.lastIndex * parte).toInt()
+  return colori[salta] to colori[colori.lastIndex - salta]
 }
 
 /** La parte di un'immagine [largo] × [alto] che riempie un riquadro di quelle [proporzioni]. */

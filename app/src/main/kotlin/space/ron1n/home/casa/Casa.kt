@@ -153,13 +153,19 @@ data class Console(
   val progresso: Int?,
   /** Platino, oro, argento e bronzo. */
   val trofei: List<Int>,
-  /** Quello di adesso o, a console spenta, l'ultimo visto. */
-  val ultimo: UltimoGioco? = null,
+  /** Dal più recente. Il primo è quello di adesso o, a console spenta, l'ultimo visto. */
+  val recenti: List<UltimoGioco> = emptyList(),
   /** Null se la console non parla. */
   val ps5: Ps5? = null,
 ) {
   val raggiungibile
     get() = stato !in ASSENTI
+
+  val ultimo
+    get() = recenti.firstOrNull()
+
+  val accesa
+    get() = ps5 != null || gioco != null || (raggiungibile && stato != "off")
 }
 
 /** I numeri di ron1nOS, che Home Assistant legge per noi (INFRA-011 nel repo `ron1n`). */
@@ -191,6 +197,9 @@ data class Casa(
   val ultimoVisto: UltimoVisto? = null,
   val rifiuti: List<Ritiro> = emptyList(),
   val pasti: Pasti? = null,
+  /** Gli script di Home Assistant che accendono la PlayStation e il PC, se ci sono. */
+  val accendePs5: String? = null,
+  val accendePc: String? = null,
 ) {
   val stanze
     get() = dispositivi.mapNotNull { it.stanza }.distinct()
@@ -346,11 +355,16 @@ fun casa(entita: Map<String, Entita>, registro: Registro): Casa {
     dispositivi.singleOrNull { it.tipo == Tipo.TV }?.id?.takeIf { entita[RIPRODUCI]?.stato !in ASSENTI + null },
     rifiuti = rifiuti(entita),
     pasti = pasti(entita),
+    accendePs5 = ACCENDI_PS5.takeIf { entita[it]?.stato !in ASSENTI + null },
+    accendePc = ACCENDI_PC.takeIf { entita[it]?.stato !in ASSENTI + null },
   )
 }
 
 private fun Entita.istante(nome: String) =
   attributi[nome]?.testo()?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+
+private const val ACCENDI_PS5 = "script.accendi_ps5"
+private const val ACCENDI_PC = "script.accendi_pc"
 
 internal val ASSENTI = setOf("unavailable", "unknown")
 
@@ -442,7 +456,7 @@ fun Ron1nos.scaricamenti(): String? =
 
 private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
   val rete = dallaRete(entita, registro)
-  val ps5 = ps5(entita) ?: return rete
+  val ps5 = ps5(entita) ?: return if (entita[PS5_VIVA]?.stato == "unavailable") muta(rete) else rete
   val base = rete ?: Console("PlayStation 5", "on", null, null, null, null, emptyList())
   if (ps5.codice == null) return base.copy(stato = "on", gioco = null, copertina = null, ps5 = ps5)
   val gioco = ps5.titolo ?: base.gioco ?: ps5.codice
@@ -451,6 +465,21 @@ private fun console(entita: Map<String, Entita>, registro: Registro): Console? {
     gioco = gioco,
     copertina = ps5.copertina?.di("console · $gioco") ?: base.copertina?.takeIf { base.gioco == gioco },
     ps5 = ps5,
+  )
+}
+
+/**
+ * La console di solito parla e adesso no: è spenta o a riposo. La rete può dare ancora il gioco di prima, che
+ * vale come ultimo; solo se dice che si sta giocando ha ragione lei.
+ */
+private fun muta(rete: Console?): Console {
+  if (rete == null) return Console("PlayStation 5", "off", null, null, null, null, emptyList())
+  if (rete.stato == "playing") return rete
+  return rete.copy(
+    stato = if (rete.raggiungibile) rete.stato else "off",
+    gioco = null,
+    copertina = null,
+    recenti = listOfNotNull(rete.gioco?.let { UltimoGioco(it, rete.copertina) }),
   )
 }
 

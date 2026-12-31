@@ -34,6 +34,7 @@ import space.ron1n.home.casa.PS5_RIPOSO
 import space.ron1n.home.casa.RIPRODUCI
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Tasto
+import space.ron1n.home.casa.acceso
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.coinvolti
 import space.ron1n.home.casa.comando
@@ -48,6 +49,9 @@ private const val ATTESA_MS = 25_000L
 
 // Una TV che dorme prima torna in rete e poi Home Assistant se ne accorge.
 private const val RISVEGLIO_MS = 90_000L
+
+// Una PlayStation a riposo o un PC spento devono anche farsi vivi con Home Assistant.
+private const val ACCENSIONE_MS = 180_000L
 
 /** Chiama un servizio di Home Assistant: dominio, servizio, entità e dati. */
 typealias Chiama = suspend (String, String, String, JsonObject?) -> Unit
@@ -68,6 +72,8 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
 
   fun aggiorna(casa: Casa) {
     for (d in casa.dispositivi) attese[d.id]?.let { if (d.haRisposto(it)) attese -= d.id }
+    if (casa.console?.accesa == true) casa.accendePs5?.let { inCorso -= it }
+    if (casa.pc?.acceso == true) casa.accendePc?.let { inCorso -= it }
   }
 
   suspend fun scadenzaAvviso() {
@@ -122,6 +128,23 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
     }
   }
 
+  /** Accende la PlayStation o il PC con il suo [script] e aspetta che si faccia vivo ([aggiorna]). */
+  fun accendi(nome: String, script: String) {
+    if (script in inCorso) return
+    inCorso += script
+    ambito.launch {
+      try {
+        chiama("script", "turn_on", script, null)
+        withTimeoutOrNull(ACCENSIONE_MS) { snapshotFlow { script in inCorso }.first { !it } }
+          ?: run { avviso = "$nome: non ha ancora risposto" }
+      } catch (e: ErroreCasa) {
+        avviso = "$nome: ${e.message}"
+      } finally {
+        inCorso -= script
+      }
+    }
+  }
+
   /** Un tasto del telecomando della TV. */
   fun premi(l: Lettore, tasto: Tasto) {
     if (l.telecomando != null) manda(l.nome, l.telecomando, "remote", "send_command", buildJsonObject { put("command", tasto.comando) })
@@ -157,7 +180,7 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
 
   fun cambiaLuce(l: LucePs5) = manda("Luce della PlayStation", PS5_LUCE, "select", "select_option", opzione(l.opzione))
 
-  /** Se si sta chiedendo conferma prima di mettere a riposo la PlayStation, che da qui non si risveglia. */
+  /** Se si sta chiedendo conferma prima di mettere a riposo la PlayStation. */
   var riposoDaConfermare by mutableStateOf(false)
 
   fun riposo() {

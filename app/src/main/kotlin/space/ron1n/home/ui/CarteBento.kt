@@ -52,6 +52,7 @@ import space.ron1n.home.casa.Ron1nos
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Storico
 import space.ron1n.home.casa.Tipo
+import space.ron1n.home.casa.acceso
 import space.ron1n.home.casa.adesso
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.dati
@@ -454,21 +455,48 @@ private fun PiccolaRiproduzione(p: Posto, l: Lettore, d: DatiBento, modifier: Mo
 
 @Composable
 private fun CartaConsole(p: Posto, c: Console, d: DatiBento, modifier: Modifier) {
-  if (p.alta > 1 && p.larga > 1) return WidgetConsole(c, d.comandi, d.immagine, d.onConsole, modifier, scorre = true, trofei = p.alta > 2 || p.larga > 3, misure = if (p.larga > 3) 5 else 3)
+  if (p.alta > 1 && p.larga > 1) {
+    return WidgetConsole(c, d.casa.accendePs5, d.comandi, d.immagine, d.onConsole, modifier, scorre = true, altri = (p.alta - 1) * 2 - 1, misure = if (p.larga > 3) 5 else 3, basso = p.alta == 2)
+  }
+  val accende = d.casa.accendePs5?.takeIf { !c.accesa }
   val gioco = c.gioco ?: c.ultimo?.titolo
   val copertina = c.ultimo?.copertina ?: c.copertina
-  Essenziale(p, R.drawable.ic_console, gioco ?: c.nome, c.descrizione(adesso().toInstant()), modifier, sfondo = sfondoDi(copertina, d.immagine), onClick = d.onConsole.takeIf { c.ps5 != null }, inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null) {
+  val ore = c.ultimo?.takeIf { c.gioco == null }?.let { ore(it.minuti) }
+  Essenziale(
+    p,
+    R.drawable.ic_console,
+    gioco ?: c.nome,
+    if (accende != null && d.comandi.inCorso(accende)) "Si accende" else listOfNotNull(c.descrizione(adesso().toInstant()), ore).joinToString(" · "),
+    modifier,
+    sfondo = sfondoDi(copertina, d.immagine, nitido = true),
+    // In una colonna sola non c'è posto per il pulsante: accende tutta la carta.
+    onClick = d.onConsole.takeIf { c.ps5 != null } ?: accende?.takeIf { p.larga == 1 }?.let { { d.comandi.accendi(c.nome, it) } },
+    inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null,
+  ) {
     val misure = c.ps5?.misure().orEmpty().take(2)
-    if (misure.isNotEmpty()) BasicText(misure.joinToString(" · ") { it.second }, style = numeri(16.sp))
+    if (accende != null) TondoAccendi(c.nome, accende, d.comandi)
+    else if (misure.isNotEmpty()) BasicText(misure.joinToString(" · ") { it.second }, style = numeri(16.sp))
     else if (c.livello != null && p.larga > 2) BasicText("Livello ${c.livello}", style = testo(15.sp, Colori.tenue))
   }
 }
 
 @Composable
 private fun CartaPc(p: Posto, pc: ConsolePc, d: DatiBento, modifier: Modifier) {
-  if (p.alta > 1 && p.larga > 1) return WidgetPc(pc, d.immagine, modifier, scorre = true, altri = (p.alta * 7 / 4 - 2).coerceAtLeast(1))
+  if (p.alta > 1 && p.larga > 1) return WidgetPc(pc, d.casa.accendePc, d.comandi, d.immagine, modifier, scorre = true, altri = (p.alta - 1) * 2 - 1, basso = p.alta == 2)
+  val accende = d.casa.accendePc?.takeIf { !pc.acceso }
   val primo = pc.giochi.firstOrNull()
-  Essenziale(p, R.drawable.ic_console, primo?.titolo ?: "PC", pc.descrizione(), modifier, sfondo = sfondoDi(primo?.copertina, d.immagine), inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(primo?.copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null)
+  Essenziale(
+    p,
+    R.drawable.ic_console,
+    primo?.titolo ?: "PC",
+    if (accende != null && d.comandi.inCorso(accende)) "Si accende" else pc.descrizione(),
+    modifier,
+    sfondo = sfondoDi(primo?.copertina, d.immagine, nitido = true),
+    onClick = accende?.takeIf { p.larga == 1 }?.let { { d.comandi.accendi("PC", it) } },
+    inizio = if (p.larga > 1 || p.alta > 1) ({ Copertina(primo?.copertina, d.immagine, R.drawable.ic_console, 60.dp, 60.dp) }) else null,
+  ) {
+    if (accende != null) TondoAccendi("PC", accende, d.comandi)
+  }
 }
 
 @Composable

@@ -79,13 +79,13 @@ fun Sfocata(attiva: Boolean, legge: Boolean, contenuto: @Composable () -> Unit) 
   }
 }
 
-internal fun sfoca(immagine: Bitmap): Bitmap {
+internal fun sfoca(immagine: Bitmap, raggio: Int = RAGGIO): Bitmap {
   // Dal livello può arrivare una copia che sta solo nella memoria grafica.
   val leggibile = immagine.copy(Bitmap.Config.ARGB_8888, false)
   val (largo, alto) = leggibile.width to leggibile.height
   val punti = IntArray(largo * alto)
   leggibile.getPixels(punti, 0, largo, 0, 0, largo, alto)
-  return Bitmap.createBitmap(sfoca(punti, largo, alto, RAGGIO), largo, alto, Bitmap.Config.ARGB_8888)
+  return Bitmap.createBitmap(sfoca(punti, largo, alto, raggio), largo, alto, Bitmap.Config.ARGB_8888)
 }
 
 /** Tre medie di fila, in orizzontale e in verticale: quasi una gaussiana. I punti sono opachi. */

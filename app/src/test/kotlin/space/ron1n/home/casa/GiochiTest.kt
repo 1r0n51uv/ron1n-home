@@ -3,6 +3,7 @@ package space.ron1n.home.casa
 import java.io.File
 import java.nio.file.Files
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.time.Duration
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -61,28 +62,61 @@ class GiochiTest {
 
   @Test
   fun `a PlayStation spenta o muta restano l'ultimo gioco, la copertina e i trofei`() {
-    val prima = Casa(console = accesa).ricordando(Casa())
+    val prima = Casa(console = accesa).ricordando(Casa(), ADESSO)
     for (dopo in listOf(spenta, muta)) {
-      val c = Casa(console = dopo).ricordando(prima).console!!
+      val c = Casa(console = dopo).ricordando(prima, ADESSO).console!!
       assertNull(c.gioco)
-      assertEquals(UltimoGioco("Gioco", "https://esempio.it/g.png"), c.ultimo)
+      assertEquals(UltimoGioco("Gioco", "https://esempio.it/g.png", 0, OGGI), c.ultimo)
       assertEquals(listOf(1, 2, 3, 4), c.trofei)
       assertEquals(10, c.livello)
       assertEquals(dopo.stato, c.stato)
     }
     // Muta dopo essere stata spenta: è ancora spenta.
-    val eraSpenta = Casa(console = spenta).ricordando(prima)
+    val eraSpenta = Casa(console = spenta).ricordando(prima, ADESSO)
     assertEquals("off", Casa(console = muta).ricordando(eraSpenta).console!!.stato)
     // Un altro gioco senza copertina non prende quella di prima.
-    val altro = Casa(console = accesa.copy(gioco = "Altro", copertina = null)).ricordando(prima).console!!
-    assertEquals(UltimoGioco("Altro", null), altro.ultimo)
+    val altro = Casa(console = accesa.copy(gioco = "Altro", copertina = null)).ricordando(prima, ADESSO).console!!
+    assertEquals(UltimoGioco("Altro", null, 0, OGGI), altro.ultimo)
+  }
+
+  @Test
+  fun `gli ultimi giochi restano con la durata della partita e il giorno`() {
+    fun gioca(titolo: String, codice: String, minuti: Long) = Casa(console = accesa.copy(gioco = titolo, ps5 = Ps5(codice = codice, da = ADESSO.minusSeconds(minuti * 60))))
+    // Il titolo arriva un attimo dopo il codice, ma il gioco è uno.
+    val giocati = listOf(gioca("PPSA00001", "PPSA00001", 0), gioca("Uno", "PPSA00001", 90), gioca("Due", "PPSA00002", 30)).fold(Casa()) { prima, c -> c.ricordando(prima, ADESSO) }
+    val c = Casa(console = spenta).ricordando(giocati, ADESSO.plusSeconds(3 * 86_400)).console!!
+    assertFalse(c.accesa)
+    assertEquals(listOf("Due" to 30, "Uno" to 90), c.recenti.map { it.titolo to it.minuti })
+    assertEquals("1,5 h · oggi", c.recenti[1].giocato(OGGI))
+    assertEquals("1,5 h · ieri", c.recenti[1].giocato(OGGI.plusDays(1)))
+    assertEquals("30 min · 28 dic", c.ultimo!!.giocato(OGGI.plusDays(5)))
+    assertNull(UltimoGioco("Tre", null).giocato(OGGI))
+    // Anche se Home Assistant smette di conoscerla.
+    assertEquals(c.recenti, Casa().ricordando(Casa(console = c), ADESSO).console!!.recenti)
+    val tanti = (1..9).fold(Casa()) { prima, n -> gioca("Gioco $n", "PPSA0000$n", 1).ricordando(prima, ADESSO) }
+    assertEquals(6, tanti.console!!.recenti.size)
+  }
+
+  @Test
+  fun `il ricordo della versione di prima si legge ancora`() {
+    val vecchio = leggiRicordo("""{"console":{"nome":"PS5","livello":10,"titolo":"Gioco","copertina":"https://esempio.it/g.png"}}""")
+    assertEquals(listOf(UltimoGioco("Gioco", "https://esempio.it/g.png")), vecchio.console!!.recenti)
+  }
+
+  @Test
+  fun `si accendono solo se Home Assistant ha lo script`() {
+    val con = con(""""script.accendi_ps5":{"s":"off","a":{}},"script.accendi_pc":{"s":"unavailable","a":{}}""")
+    assertEquals("script.accendi_ps5", con.accendePs5)
+    assertNull(con.accendePc)
+    assertTrue(inGioco.pc!!.acceso)
+    assertFalse(inGioco.pc.copy(stato = "spenta").acceso)
   }
 
   @Test
   fun `il ricordo sopravvive al riavvio`() {
-    val prima = Casa(console = accesa, pc = inGioco.pc).ricordando(Casa())
+    val prima = Casa(console = accesa, pc = inGioco.pc).ricordando(Casa(), ADESSO)
     val dopo = leggiRicordo(prima.scriviRicordo())
-    assertEquals(prima.console!!.ultimo, dopo.console!!.ultimo)
+    assertEquals(prima.console!!.recenti, dopo.console!!.recenti)
     assertEquals(prima.console.trofei, dopo.console.trofei)
     assertEquals("Stato non disponibile", dopo.console.descrizione())
     assertEquals(prima.pc!!.copy(stato = "spenta"), dopo.pc)
@@ -124,7 +158,7 @@ class GiochiTest {
   fun `a TV spenta resta l'ultima cosa vista, anche dopo un riavvio`() {
     val tv = Lettore("media_player.tv", "TV", "playing", "Serie", "S1 E2", "https://esempio.it/s.jpg", null, 0)
     val visto = UltimoVisto("media_player.tv", "TV", "Serie", "S1 E2", "https://esempio.it/s.jpg")
-    val accesa = Casa(lettori = listOf(tv)).ricordando(Casa())
+    val accesa = Casa(lettori = listOf(tv)).ricordando(Casa(), ADESSO)
     assertEquals(visto, accesa.ultimoVisto)
     assertEquals(visto, Casa().ricordando(accesa).ultimoVisto)
     assertEquals(visto, leggiRicordo(accesa.scriviRicordo()).ultimoVisto)
@@ -142,3 +176,6 @@ class GiochiTest {
     assertEquals("/api/p?token=1", copertina(""","app_name":"App""""))
   }
 }
+
+private val ADESSO = Instant.parse("2026-12-28T12:00:00Z")
+private val OGGI = LocalDate.of(2026, 12, 28)

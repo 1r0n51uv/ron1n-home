@@ -37,6 +37,10 @@ data class Ps5(
   /** Con un gioco in corso la console non ne avvia un altro: va prima chiuso. */
   val puoAvviare
     get() = codice == null && giochi.isNotEmpty()
+
+  /** Il gioco da avviare per riprendere [g], null se adesso non si può. */
+  fun riprende(g: UltimoGioco): GiocoPs5? =
+    if (!puoAvviare) null else giochi.firstOrNull { g.codice != null && it.opzione.endsWith(" (${g.codice})") } ?: giochi.firstOrNull { it.nome == g.titolo }
 }
 
 /** L'ultimo trofeo vinto da quando la console è accesa. */
@@ -56,6 +60,8 @@ enum class LucePs5(val nome: String, val opzione: String, val rgb: List<Int>?) {
   SPENTA("Spenta", "Off", listOf(0, 0, 0)),
 }
 
+/** Vera se la console manda le sue misure, `unavailable` se è spenta o a riposo. */
+internal const val PS5_VIVA = "binary_sensor.ps5_ps5_exporter"
 const val PS5_GIOCO = "select.ps5_game_to_start"
 const val PS5_AVVIA = "button.ps5_start_game"
 const val PS5_LUCE = "select.ps5_light_colour"
@@ -67,7 +73,7 @@ private val CODICE = Regex(" \\([A-Z0-9]+\\)$")
 /** Null se la console non parla: spenta, a riposo o senza i suoi programmi. */
 internal fun ps5(entita: Map<String, Entita>): Ps5? {
   // Senza chi legge i valori direbbe sempre che non gira niente.
-  if (entita["binary_sensor.ps5_ps5_exporter"]?.stato != "on") return null
+  if (entita[PS5_VIVA]?.stato != "on") return null
   fun stato(id: String) = entita[id]?.stato?.takeIf { it !in ASSENTI }
   fun numero(nome: String) = stato("sensor.ps5_$nome")?.toDoubleOrNull()?.roundToInt()
   // Un pulsante mai premuto è `unknown`, ma c'è.
