@@ -34,6 +34,7 @@ import space.ron1n.home.casa.PS5_RIPOSO
 import space.ron1n.home.casa.RIPRODUCI
 import space.ron1n.home.casa.Scena
 import space.ron1n.home.casa.Tasto
+import space.ron1n.home.casa.Tipo
 import space.ron1n.home.casa.acceso
 import space.ron1n.home.casa.attesa
 import space.ron1n.home.casa.coinvolti
@@ -53,6 +54,10 @@ private const val RISVEGLIO_MS = 90_000L
 // Una PlayStation a riposo o un PC spento devono anche farsi vivi con Home Assistant.
 private const val ACCENSIONE_MS = 180_000L
 
+// Lo script chiama la TV per un minuto e mezzo e poi l'aspetta ancora (INFRA-019 nel repo `ron1n`), poi le dà qualche secondo e apre il titolo.
+private const val TV_SPENTA_MS = 180_000L
+private const val APERTURA_MS = 15_000L
+
 /** Chiama un servizio di Home Assistant: dominio, servizio, entità e dati. */
 typealias Chiama = suspend (String, String, String, JsonObject?) -> Unit
 
@@ -66,11 +71,18 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
   var avviso by mutableStateOf<String?>(null)
     private set
 
+  /** Cosa si sta aspettando dalla TV: resta finché non si accende, e non è un problema come può esserlo un [avviso]. */
+  var annuncio by mutableStateOf<String?>(null)
+    private set
+
+  private var tvAccese by mutableStateOf(emptySet<String>())
+
   fun attesa(d: Dispositivo): String? = attese[d.id]?.attesa()
 
   fun inCorso(id: String) = id in attese || id in inCorso
 
   fun aggiorna(casa: Casa) {
+    tvAccese = casa.dispositivi.filter { it.tipo == Tipo.TV && it.acceso }.map { it.id }.toSet()
     for (d in casa.dispositivi) attese[d.id]?.let { if (d.haRisposto(it)) attese -= d.id }
     if (casa.console?.accesa == true) casa.accendePs5?.let { inCorso -= it }
     if (casa.pc?.acceso == true) casa.accendePc?.let { inCorso -= it }
@@ -150,22 +162,34 @@ class Comandi(private val ambito: CoroutineScope, private val chiama: Chiama) {
     if (l.telecomando != null) manda(l.nome, l.telecomando, "remote", "send_command", buildJsonObject { put("command", tasto.comando) })
   }
 
-  /** Riprende un titolo sulla [tv] (HOME-018). Lo script intanto la accende, se serve: non si aspetta che finisca. */
+  /**
+   * Riprende un titolo sulla [tv] (HOME-018). Se è spenta la accende lo script, e può volerci un minuto: intanto lo si dice, e un
+   * altro tocco non fa ripartire tutto da capo.
+   */
   fun riproduci(t: Titolo, tv: String) {
     if (RIPRODUCI in inCorso) return
-    avviso = "${t.nome}: si apre sulla TV"
-    manda(
-      t.nome,
-      RIPRODUCI,
-      "script",
-      "turn_on",
-      buildJsonObject {
-        putJsonObject("variables") {
-          put("tv", tv)
-          put("titolo", t.id)
-        }
-      },
-    )
+    val dati = buildJsonObject {
+      putJsonObject("variables") {
+        put("tv", tv)
+        put("titolo", t.id)
+      }
+    }
+    if (tv in tvAccese) {
+      avviso = "${t.nome}: si apre sulla TV"
+      return manda(t.nome, RIPRODUCI, "script", "turn_on", dati)
+    }
+    avviso = null
+    annuncio = "${t.nome}: accendo la TV"
+    esegui(t.nome, RIPRODUCI) {
+      try {
+        chiama("script", "turn_on", RIPRODUCI, dati)
+        withTimeoutOrNull(TV_SPENTA_MS) { snapshotFlow { tv in tvAccese }.first { it } } ?: throw ErroreCasa("la TV non si è accesa")
+      } finally {
+        annuncio = null
+      }
+      avviso = "${t.nome}: si apre sulla TV"
+      delay(APERTURA_MS)
+    }
   }
 
   /** Prima si sceglie il gioco, poi si preme "avvia": la console li vuole in quest'ordine. */

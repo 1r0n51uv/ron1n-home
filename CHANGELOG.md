@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-31
+
+- Un titolo di "Continua a guardare" premuto a TV spenta: l'avviso "accendo la TV"
+  resta finché si accende, e se non si accende lo dice. Un secondo tocco intanto non
+  fa ricominciare da capo ([#20](https://github.com/1r0n51uv/ron1n-home/pull/20))
+
 ## 2026-12-30
 
 - Versione 0.14.0. Le carte PlayStation e PC mostrano sempre gli ultimi giochi con
