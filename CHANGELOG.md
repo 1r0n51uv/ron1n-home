@@ -2,7 +2,7 @@
 
 ## 2026-12-31
 
-- Un titolo di "Continua a guardare" premuto a TV spenta: l'avviso "accendo la TV"
+- Versione 0.14.1. Un titolo di "Continua a guardare" premuto a TV spenta: l'avviso "accendo la TV"
   resta finché si accende, e se non si accende lo dice. Un secondo tocco intanto non
   fa ricominciare da capo ([#20](https://github.com/1r0n51uv/ron1n-home/pull/20))
 
