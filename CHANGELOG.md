@@ -2,6 +2,12 @@
 
 ## 2026-12-31
 
+- Versione 0.14.2. La carta PlayStation non mostra più il codice PPSA al posto del
+  nome: usa l'elenco dei giochi della console o il nome già visto, e se non c'è
+  ancora scrive "Gioco senza nome" ([#21](https://github.com/1r0n51uv/ron1n-home/pull/21))
+- Cinque carte nuove con i comandi della PlayStation, in "Aggiungi": giochi da avviare,
+  misure, riposo, spegnimento e luce. Spegnimento e riposo chiedono conferma
+  ([#21](https://github.com/1r0n51uv/ron1n-home/pull/21))
 - Quattro carte per i comandi del robot, in "Aggiungi": "Pulizie", con aspira e lava
   per ogni stanza, "Come pulisce", con modo, potenza, acqua e percorso, "Base", che
   svuota, lava e asciuga i panni e dice cosa le manca, e "Opzioni", con volume, non

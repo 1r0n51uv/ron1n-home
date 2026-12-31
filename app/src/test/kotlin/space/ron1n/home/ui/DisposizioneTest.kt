@@ -7,10 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import space.ron1n.home.casa.Automazione
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.ComandoPs5
 import space.ron1n.home.casa.Console
 import space.ron1n.home.casa.Consumo
 import space.ron1n.home.casa.Dispositivo
+import space.ron1n.home.casa.LucePs5
 import space.ron1n.home.casa.Pasti
+import space.ron1n.home.casa.Ps5
 import space.ron1n.home.casa.Ritiro
 import space.ron1n.home.casa.Robot
 import space.ron1n.home.casa.Routine
@@ -119,12 +122,23 @@ class DisposizioneTest {
   @Test
   fun `da aggiungere i dispositivi sono uno per carta e le sezioni in ordine`() {
     val carte = daAggiungere(emptyList(), casa)
-    // Il robot di questa casa si avvia e basta: la sua sezione non serve.
-    assertEquals(Categoria.entries - Categoria.ROBOT, carte.keys.toList())
+    // Il robot di questa casa si avvia e basta, e la PlayStation non c'è: le loro sezioni non servono.
+    assertEquals(Categoria.entries - setOf(Categoria.ROBOT, Categoria.PLAYSTATION), carte.keys.toList())
     assertEquals(listOf("light.a", "switch.b", "vacuum.r"), carte.getValue(Categoria.DISPOSITIVI).map { it.cosa })
     val tutte = carte.values.flatten().fold(emptyList<Posto>()) { g, p -> g.aggiungi(p.tipo, p.cosa) }
     assertTrue(senzaSovrapposizioni(tutte))
     assertTrue(daAggiungere(tutte, casa).isEmpty())
+  }
+
+  @Test
+  fun `i comandi della PlayStation si aggiungono da spenta, e da accesa solo quelli che accetta`() {
+    fun offerte(ps5: Ps5?) = daAggiungere(emptyList(), casa.copy(console = Console("PS5", "on", null, null, null, null, emptyList(), ps5 = ps5))).getValue(Categoria.PLAYSTATION).map { it.tipo }
+    assertEquals(listOf(TipoWidget.PS5_GIOCHI, TipoWidget.PS5_MISURE, TipoWidget.PS5_RIPOSO, TipoWidget.PS5_SPEGNI), offerte(null))
+    assertEquals(listOf(TipoWidget.PS5_GIOCHI, TipoWidget.PS5_MISURE), offerte(Ps5()))
+    assertEquals(
+      listOf(TipoWidget.PS5_GIOCHI, TipoWidget.PS5_MISURE, TipoWidget.PS5_LUCE, TipoWidget.PS5_SPEGNI),
+      offerte(Ps5(luci = LucePs5.entries, comandi = mapOf(ComandoPs5.SPEGNI to "button.ps5_power_off"))),
+    )
   }
 
   @Test

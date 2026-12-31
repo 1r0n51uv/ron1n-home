@@ -1,6 +1,8 @@
 package space.ron1n.home.ui
 
 import space.ron1n.home.casa.Casa
+import space.ron1n.home.casa.ComandoPs5
+import space.ron1n.home.casa.Console
 import space.ron1n.home.casa.Tipo
 
 const val COLONNE = 6
@@ -12,6 +14,7 @@ enum class Categoria(val nome: String) {
   DISPOSITIVI("Dispositivi"),
   ROBOT("Comandi del robot"),
   MULTIMEDIA("Film, serie e giochi"),
+  PLAYSTATION("Comandi PlayStation"),
 }
 
 /** Le carte del Bentō, con la misura con cui nascono: da una casella in su, più sono grandi e più mostrano. */
@@ -33,6 +36,11 @@ enum class TipoWidget(val nome: String, val larga: Int, val alta: Int, val categ
   LETTORE("Continua a guardare", 2, 4, Categoria.MULTIMEDIA),
   CONSOLE("PlayStation", 2, 3, Categoria.MULTIMEDIA),
   PC("PC", 2, 3, Categoria.MULTIMEDIA),
+  PS5_GIOCHI("Giochi PlayStation", 2, 3, Categoria.PLAYSTATION),
+  PS5_MISURE("Misure PlayStation", 2, 2, Categoria.PLAYSTATION),
+  PS5_LUCE("Luce PlayStation", 2, 2, Categoria.PLAYSTATION),
+  PS5_RIPOSO("Riposo PlayStation", 1, 1, Categoria.PLAYSTATION),
+  PS5_SPEGNI("Spegni PlayStation", 1, 1, Categoria.PLAYSTATION),
   RON1NOS("ron1nOS", 2, 2, Categoria.INFORMAZIONI),
   RIFIUTI("Raccolta rifiuti", 2, 2, Categoria.INFORMAZIONI),
   PASTI("Pasti", 2, 4, Categoria.INFORMAZIONI),
@@ -137,6 +145,11 @@ fun daAggiungere(posti: List<Posto>, casa: Casa): Map<Categoria, List<Posto>> {
             when (t) {
               TipoWidget.CONSOLE -> casa.console == null
               TipoWidget.PC -> casa.pc == null
+              TipoWidget.PS5_GIOCHI,
+              TipoWidget.PS5_MISURE,
+              TipoWidget.PS5_LUCE,
+              TipoWidget.PS5_RIPOSO,
+              TipoWidget.PS5_SPEGNI -> casa.console?.offre(t) != true
               TipoWidget.RON1NOS -> casa.ron1nos == null
               TipoWidget.RIFIUTI -> casa.rifiuti.isEmpty()
               TipoWidget.PASTI -> casa.pasti == null
@@ -148,6 +161,19 @@ fun daAggiungere(posti: List<Posto>, casa: Casa): Map<Categoria, List<Posto>> {
     }
   return possibili.filter { it.chiave !in presenti }.groupBy { it.tipo.categoria }.toSortedMap()
 }
+
+/** Da spenta non si sa che comandi accetta: valgono tutti tranne la luce, che vuole un programma in più (ps5-signal). */
+private fun Console.offre(t: TipoWidget): Boolean =
+  if (t == TipoWidget.PS5_LUCE) ps5?.luci.orEmpty().isNotEmpty() else t.comando?.let { ps5 == null || it in ps5.comandi } ?: true
+
+/** Il pulsante della PlayStation che sta su questa carta. */
+val TipoWidget.comando: ComandoPs5?
+  get() =
+    when (this) {
+      TipoWidget.PS5_RIPOSO -> ComandoPs5.RIPOSO
+      TipoWidget.PS5_SPEGNI -> ComandoPs5.SPEGNI
+      else -> null
+    }
 
 /** Una riga per carta: tipo, posizione, misura ed entità. */
 fun List<Posto>.scrivi(): String = joinToString("\n") { "${it.tipo} ${it.x} ${it.y} ${it.larga} ${it.alta} ${it.cosa.orEmpty()}".trim() }
