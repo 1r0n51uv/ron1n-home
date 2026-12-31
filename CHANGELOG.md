@@ -6,7 +6,7 @@
   per ogni stanza, "Come pulisce", con modo, potenza, acqua e percorso, "Base", che
   svuota, lava e asciuga i panni e dice cosa le manca, e "Opzioni", con volume, non
   disturbare e blocco bambini. La carta del robot lo fa suonare per trovarlo e legge
-  la carica dal suo sensore ([#PR](https://github.com/1r0n51uv/ron1n-home/pull/PR))
+  la carica dal suo sensore ([#22](https://github.com/1r0n51uv/ron1n-home/pull/22))
 - Versione 0.14.1. Un titolo di "Continua a guardare" premuto a TV spenta: l'avviso "accendo la TV"
   resta finché si accende, e se non si accende lo dice. Un secondo tocco intanto non
   fa ricominciare da capo ([#20](https://github.com/1r0n51uv/ron1n-home/pull/20))
